@@ -5,6 +5,7 @@ import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import lombok.Getter;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
@@ -18,6 +19,7 @@ import java.time.OffsetDateTime;
                 @Index(name = "idx_files_user", columnList = "user_id")
         }
 )
+@Getter
 public class Attachment {
 
     @Id

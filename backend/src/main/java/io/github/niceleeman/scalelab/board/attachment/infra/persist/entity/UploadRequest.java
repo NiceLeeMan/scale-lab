@@ -122,4 +122,34 @@ public class UploadRequest {
         this.uploadExpiresAt = uploadExpiresAt;
         this.completeBefore = completeBefore;
     }
+
+    public void markCompleted() {
+        this.status = UploadRequestStatus.COMPLETED;
+    }
+
+    public void validateForCompletion(Long userId, OffsetDateTime now) {
+        if (!this.userId.equals(userId)) {
+            throw new IllegalArgumentException("업로드 요청의 소유자가 아닙니다.");
+        }
+
+        switch (this.status) {
+            case VERIFYING ->
+                    throw new IllegalArgumentException("이미 업로드 완료 확인이 진행 중입니다.");
+
+            case UNUSABLE ->
+                    throw new IllegalArgumentException("완료 처리할 수 없는 업로드 요청입니다.");
+
+            case COMPLETED -> {
+                return;
+            }
+
+            case PREPARED -> {
+                if (!now.isBefore(this.completeBefore)) {
+                    throw new IllegalArgumentException("업로드 완료 확인 기한이 지났습니다.");
+                }
+            }
+        }
+    }
+
+
 }
