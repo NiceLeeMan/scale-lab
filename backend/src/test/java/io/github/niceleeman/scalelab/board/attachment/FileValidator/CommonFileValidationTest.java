@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -25,7 +26,7 @@ public class CommonFileValidationTest {
     @BeforeEach
     void setUp(){
         s3StorageClient = mock(S3StorageClient.class);
-        uploadedFileValidator = new UploadedFileValidator(s3StorageClient);
+        uploadedFileValidator = new UploadedFileValidator(s3StorageClient, List.of());
 
         OffsetDateTime now = OffsetDateTime.now();
 

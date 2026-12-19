@@ -1,4 +1,4 @@
-package io.github.niceleeman.scalelab.board.attachment.application;
+package io.github.niceleeman.scalelab.board.attachment.application.validator;
 
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareRequest;
@@ -9,6 +9,11 @@ import org.springframework.stereotype.Component;
 import java.util.Locale;
 
 
+/**
+ * 업로드 준비 단계에서 클라이언트가 신고한 파일 정보를 검증한다.
+ *
+ * <p>파일명, 확장자, MIME 표기, 신고 크기를 확인하고 앞뒤 공백을 제거한 파일명을 반환한다.
+ */
 @Component
 public class FileMetaDataValidator {
 
