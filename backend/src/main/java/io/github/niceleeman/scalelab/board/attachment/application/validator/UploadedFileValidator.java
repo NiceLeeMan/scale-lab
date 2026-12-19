@@ -6,17 +6,44 @@ import io.github.niceleeman.scalelab.board.attachment.infra.storage.S3StorageCli
 import io.github.niceleeman.scalelab.board.attachment.infra.storage.StoredObjectMetadata;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Locale;
 
+/**
+ * 업로드 완료 단계에서 S3에 저장된 실제 파일을 검증한다.
+ *
+ * <p>원본의 존재를 확인하고 실제 크기가 신고 크기와 일치하며 허용 범위에 드는지 검사한다.
+ * 원본의 형식 검증은 해당 형식의 검증기에 맡긴다.
+ */
 @Component
 public class UploadedFileValidator {
 
     private static final long MAX_IMAGE_SIZE_BYTES = 15L * 1024 * 1024;
     private static final long MAX_DOCUMENT_SIZE_BYTES = 20L * 1024 * 1024;
     private final S3StorageClient s3StorageClient;
+    private final List<FileFormatValidator> fileFormatValidators;
 
-    public UploadedFileValidator(S3StorageClient s3StorageClient) {
+    public UploadedFileValidator(S3StorageClient s3StorageClient, List<FileFormatValidator> fileFormatValidators) {
         this.s3StorageClient = s3StorageClient;
+        this.fileFormatValidators = fileFormatValidators;
+    }
+
+    public void validateUploadForCompletion(UploadRequest uploadRequest) {
+        validateCommon(uploadRequest);
+
+        String filename = uploadRequest.getOriginalFilename();
+        String extension = filename.substring(filename.lastIndexOf('.') + 1)
+                .toLowerCase(Locale.ROOT);
+        FileFormatValidator validator = findFormatValidator(extension);
+
+        try (InputStream inputStream = s3StorageClient.getObjectContent(uploadRequest.getStorageKey())) {
+            validator.validate(inputStream, uploadRequest.getDeclaredContentType());
+        } catch (IOException e) {
+            throw new UncheckedIOException("S3 원본 스트림을 닫지 못했습니다.", e);
+        }
     }
 
     public void validateCommon(UploadRequest uploadRequest){
@@ -46,10 +73,17 @@ public class UploadedFileValidator {
             throw new IllegalArgumentException(
                     "파일 크기가 허용 범위를 벗어났습니다.");
         }
+    }
 
-        // 4. 이후 형식별 검증기 호출 추가
+    private FileFormatValidator findFormatValidator(String extension) {
+        for (FileFormatValidator validator : fileFormatValidators) {
+            if (validator.supports(extension)) {
+                return validator;
+            }
+        }
 
-
-
+        throw new IllegalArgumentException(
+                "완료 확인을 지원하지 않는 파일 확장자입니다: " + extension
+        );
     }
 }
