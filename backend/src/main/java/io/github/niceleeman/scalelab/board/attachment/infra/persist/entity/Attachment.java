@@ -109,4 +109,14 @@ public class Attachment {
         this.sizeBytes = sizeBytes;
     }
 
+    public void attachToPost(Long postId) {
+        if (this.postId != null) {
+            throw new IllegalStateException(
+                    "이미 다른 게시글에 연결된 첨부파일입니다."
+            );
+        }
+
+        this.postId = postId;
+    }
+
 }

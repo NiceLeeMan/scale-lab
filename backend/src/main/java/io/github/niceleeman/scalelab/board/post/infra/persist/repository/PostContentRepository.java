@@ -6,6 +6,6 @@ import org.springframework.stereotype.Repository;
 
 
 @Repository
-public interface postContentRepository extends JpaRepository<Post,Long> {
+public interface PostContentRepository extends JpaRepository<Post,Long> {
 
 }
