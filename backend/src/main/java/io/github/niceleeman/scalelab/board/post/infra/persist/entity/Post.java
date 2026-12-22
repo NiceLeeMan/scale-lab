@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
@@ -16,7 +17,14 @@ import java.time.OffsetDateTime;
 
 
 @Entity
-@Table(name = "posts")
+@Table(
+        name = "posts",
+        indexes = {
+                @Index(name = "idx_posts_latest", columnList = "created_at DESC, post_id DESC"),
+                @Index(name = "idx_posts_likes", columnList = "like_count DESC, created_at DESC, post_id DESC"),
+                @Index(name = "idx_posts_views", columnList = "view_count DESC, created_at DESC, post_id DESC")
+        }
+)
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Post {
@@ -48,10 +56,10 @@ public class Post {
     @Column(
             name = "created_at",
             nullable = false,
-            insertable = false,
             updatable = false,
             columnDefinition = "TIMESTAMPTZ"
     )
+    @ColumnDefault("CURRENT_TIMESTAMP")
     private OffsetDateTime createdAt;
 
     @PositiveOrZero
