@@ -1,7 +1,10 @@
 package io.github.niceleeman.scalelab.global.exception;
 
 import jakarta.servlet.ServletException;
+import jakarta.validation.constraints.Positive;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -12,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,11 +33,13 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.details").doesNotHaveJsonPath());
     }
 
-    @Test
-    void leavesRequestBindingErrorsToSpring() throws Exception {
-        mvc.perform(get("/test/id/invalid"))
+    @ParameterizedTest
+    @ValueSource(strings = {"invalid", "0"})
+    void returnsInvalidInputForRequestArgumentErrors(String id) throws Exception {
+        mvc.perform(get("/test/id/{id}", id))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string(""));
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.message").value("요청 인자가 올바르지 않습니다."));
     }
 
     @Test
@@ -81,7 +85,7 @@ class GlobalExceptionHandlerTest {
         }
 
         @GetMapping("/test/id/{id}")
-        long readId(@PathVariable("id") long id) {
+        long readId(@PathVariable("id") @Positive long id) {
             return id;
         }
 
