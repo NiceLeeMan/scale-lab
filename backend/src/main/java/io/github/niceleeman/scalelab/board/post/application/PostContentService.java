@@ -1,10 +1,13 @@
 package io.github.niceleeman.scalelab.board.post.application;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.FileDeletionReason;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
-import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.AttachmentRepository;
+import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.FileDeletionTaskRepository;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
 import io.github.niceleeman.scalelab.board.post.application.validator.PostContentValidator;
+import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
+import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
 import jakarta.transaction.Transactional;
@@ -17,11 +20,14 @@ public class PostContentService {
 
     private final PostContentRepository postContentRepository;
     private final PostContentValidator validator;
+    private final FileDeletionTaskRepository fileDeletionTaskRepository;
 
     public PostContentService(PostContentRepository postContentRepository,
-                              PostContentValidator validator) {
+                              PostContentValidator validator,
+                              FileDeletionTaskRepository fileDeletionTaskRepository) {
         this.postContentRepository = postContentRepository;
         this.validator = validator;
+        this.fileDeletionTaskRepository = fileDeletionTaskRepository;
     }
 
     @Transactional
@@ -51,5 +57,17 @@ public class PostContentService {
         );
     }
 
+    @Transactional
+    public Long deletePost(Long postId, Long requesterId) {
+        Post post = postContentRepository.findById(postId)
+                .orElseThrow(() -> new PostException(PostErrorCode.POST_NOT_FOUND));
 
+        if (!post.getUserId().equals(requesterId)) {
+            throw new PostException(PostErrorCode.POST_ACCESS_DENIED);
+        }
+
+        fileDeletionTaskRepository.insertDeletionTasksForPostAttachments(postId, FileDeletionReason.POST_DELETED.name());
+        postContentRepository.delete(post);
+        return postId;
+    }
 }

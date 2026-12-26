@@ -1,5 +1,7 @@
 package io.github.niceleeman.scalelab.global.exception;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -24,5 +26,12 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.badRequest()
                 .body(new ApiErrorResponse("INVALID_INPUT", "요청 인자가 올바르지 않습니다."));
+    }
+
+    @ExceptionHandler(RequestAuthenticationException.class)
+    public ResponseEntity<ApiErrorResponse> handleAuthenticationException(RequestAuthenticationException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, exception.getChallenge())
+                .body(new ApiErrorResponse(exception.getCode(), exception.getMessage()));
     }
 }

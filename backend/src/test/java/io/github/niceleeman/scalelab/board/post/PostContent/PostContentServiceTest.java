@@ -1,40 +1,52 @@
 package io.github.niceleeman.scalelab.board.post.PostContent;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.FileDeletionReason;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
+import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.FileDeletionTaskRepository;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
 import io.github.niceleeman.scalelab.board.post.application.validator.PostContentValidator;
+import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
+import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 public class PostContentServiceTest {
 
     private PostContentRepository postContentRepository;
     private PostContentValidator validator;
+    private FileDeletionTaskRepository fileDeletionTaskRepository;
     private PostContentService postContentService;
 
     @BeforeEach
     void setUp() {
         postContentRepository = mock(PostContentRepository.class);
         validator = mock(PostContentValidator.class);
-        postContentService = new PostContentService(postContentRepository, validator);
+        fileDeletionTaskRepository = mock(FileDeletionTaskRepository.class);
+        postContentService = new PostContentService(postContentRepository, validator, fileDeletionTaskRepository);
     }
 
     @Test
@@ -119,5 +131,55 @@ public class PostContentServiceTest {
         // then 검증 예외가 그대로 전달되고 저장 호출이 없었는지 확인한다.
         assertSame(expectedException, exception);
         verify(postContentRepository, never()).save(any(Post.class));
+    }
+
+    @Test
+    @DisplayName("작성자가 삭제하면 첨부 정리 작업을 먼저 등록하고 게시글 ID를 반환한다")
+    void deletesPostAfterRegisteringAttachmentDeletionTasks() {
+        Long postId = 42L;
+        Long authorId = 1L;
+        Post post = new Post(authorId, "테스트유저", "테스트 제목", "테스트 본문");
+        given(postContentRepository.findById(postId)).willReturn(Optional.of(post));
+
+        Long deletedPostId = postContentService.deletePost(postId, authorId);
+
+        assertEquals(postId, deletedPostId);
+        InOrder order = inOrder(fileDeletionTaskRepository, postContentRepository);
+        order.verify(fileDeletionTaskRepository)
+                .insertDeletionTasksForPostAttachments(postId, FileDeletionReason.POST_DELETED.name());
+        order.verify(postContentRepository).delete(post);
+    }
+
+    @Test
+    @DisplayName("게시글이 없으면 POST_NOT_FOUND를 던지고 정리 작업을 등록하거나 삭제하지 않는다")
+    void throwsPostNotFoundWhenPostDoesNotExist() {
+        Long postId = 42L;
+        Long requesterId = 1L;
+        given(postContentRepository.findById(postId)).willReturn(Optional.empty());
+
+        PostException exception = assertThrows(PostException.class,
+                () -> postContentService.deletePost(postId, requesterId));
+
+        assertEquals(PostErrorCode.POST_NOT_FOUND, exception.getErrorCode());
+        verifyNoInteractions(fileDeletionTaskRepository);
+        verify(postContentRepository, never()).delete(any(Post.class));
+    }
+
+    @Test
+    @DisplayName("첨부 정리 작업 등록에 실패하면 예외를 전달하고 게시글을 삭제하지 않는다")
+    void skipsPostDeletionWhenTaskRegistrationFails() {
+        Long postId = 42L;
+        Long authorId = 1L;
+        Post post = new Post(authorId, "테스트유저", "테스트 제목", "테스트 본문");
+        given(postContentRepository.findById(postId)).willReturn(Optional.of(post));
+        DataIntegrityViolationException registrationFailure = new DataIntegrityViolationException("작업 등록 실패");
+        willThrow(registrationFailure).given(fileDeletionTaskRepository)
+                .insertDeletionTasksForPostAttachments(postId, FileDeletionReason.POST_DELETED.name());
+
+        DataIntegrityViolationException exception = assertThrows(DataIntegrityViolationException.class,
+                () -> postContentService.deletePost(postId, authorId));
+
+        assertSame(registrationFailure, exception);
+        verify(postContentRepository, never()).delete(any(Post.class));
     }
 }
