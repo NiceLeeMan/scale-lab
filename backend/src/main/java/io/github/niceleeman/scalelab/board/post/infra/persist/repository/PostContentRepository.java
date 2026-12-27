@@ -12,6 +12,17 @@ import org.springframework.stereotype.Repository;
 public interface PostContentRepository extends JpaRepository<Post,Long> {
 
     @Modifying
+    @Query("""
+            UPDATE Post p
+            SET p.title = :title, p.content = :content
+            WHERE p.postId = :postId AND p.userId = :userId
+            """)
+    int updateContent(@Param("postId") Long postId,
+                      @Param("userId") Long userId,
+                      @Param("title") String title,
+                      @Param("content") String content);
+
+    @Modifying
     @Query("UPDATE Post p SET p.viewCount = p.viewCount + 1 WHERE p.postId = :postId")
     void incrementViewCount(@Param("postId") Long postId);
 }

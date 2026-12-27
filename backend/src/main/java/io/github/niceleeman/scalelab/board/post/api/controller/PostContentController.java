@@ -4,6 +4,8 @@ package io.github.niceleeman.scalelab.board.post.api.controller;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostDeleteResponse;
+import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateRequest;
+import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateResponse;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
 import io.github.niceleeman.scalelab.global.exception.RequestAuthenticationException;
 import jakarta.validation.Valid;
@@ -13,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +43,21 @@ public class PostContentController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @PutMapping("/{postId}")
+    public ResponseEntity<PostUpdateResponse> updatePost(
+            @PathVariable("postId") @Positive Long postId,
+            @Valid @RequestBody PostUpdateRequest request,
+            Principal principal
+    ) {
+        if (principal == null) {
+            throw RequestAuthenticationException.required();
+        }
+
+        Long requesterId = Long.valueOf(principal.getName());
+        Long updatedPostId = postContentService.updatePost(postId, requesterId, request);
+        return ResponseEntity.ok(new PostUpdateResponse(updatedPostId.toString()));
     }
 
     @DeleteMapping("/{postId}")
