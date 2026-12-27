@@ -18,7 +18,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(errorCode.status()).body(response);
     }
 
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HandlerMethodValidationException.class})
+    @ExceptionHandler({
+            MethodArgumentTypeMismatchException.class,
+            HandlerMethodValidationException.class,
+            InvalidInputException.class
+    })
     public ResponseEntity<ApiErrorResponse> handleInvalidInput(Exception exception) {
         if (exception instanceof HandlerMethodValidationException validation && validation.isForReturnValue()) {
             throw validation;
