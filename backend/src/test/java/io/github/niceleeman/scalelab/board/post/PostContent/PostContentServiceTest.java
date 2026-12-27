@@ -4,23 +4,33 @@ import io.github.niceleeman.scalelab.board.attachment.domain.FileDeletionReason;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.FileDeletionTaskRepository;
+import io.github.niceleeman.scalelab.board.post.api.controller.PostContentController;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
+import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateRequest;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
 import io.github.niceleeman.scalelab.board.post.application.validator.PostContentValidator;
 import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
 import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
+import io.github.niceleeman.scalelab.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -33,6 +43,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class PostContentServiceTest {
 
@@ -131,6 +144,59 @@ public class PostContentServiceTest {
         // then 검증 예외가 그대로 전달되고 저장 호출이 없었는지 확인한다.
         assertSame(expectedException, exception);
         verify(postContentRepository, never()).save(any(Post.class));
+    }
+
+    @Test
+    @DisplayName("작성자가 제목과 본문을 수정하면 저장소에 변경 값을 전달하고 게시글 ID를 반환한다")
+    void updatesPostWhenAuthorSubmitsValidText() {
+        Long postId = 42L;
+        Long authorId = 1L;
+        Post post = new Post(authorId, "테스트유저", "기존 제목", "기존 본문");
+        PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문");
+        given(postContentRepository.findById(postId)).willReturn(Optional.of(post));
+        given(postContentRepository.updateContent(postId, authorId, request.title(), request.content())).willReturn(1);
+
+        Long updatedPostId = postContentService.updatePost(postId, authorId, request);
+
+        assertEquals(postId, updatedPostId);
+        verify(postContentRepository).updateContent(postId, authorId, request.title(), request.content());
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidTitles")
+    @DisplayName("유효하지 않은 제목은 게시글 수정 요청에서 거부한다")
+    void rejectsInvalidUpdateTitle(String title) throws Exception {
+        assertInvalidUpdate(new PostUpdateRequest(title, "수정 본문"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidContents")
+    @DisplayName("유효하지 않은 본문은 게시글 수정 요청에서 거부한다")
+    void rejectsInvalidUpdateContent(String content) throws Exception {
+        assertInvalidUpdate(new PostUpdateRequest("수정 제목", content));
+    }
+
+    private static Stream<String> invalidTitles() {
+        return Stream.of(null, "", " \t ", "제".repeat(101));
+    }
+
+    private static Stream<String> invalidContents() {
+        return Stream.of(null, "", " \t ", "본".repeat(501));
+    }
+
+    private void assertInvalidUpdate(PostUpdateRequest request) throws Exception {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new PostContentController(postContentService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        mvc.perform(put("/api/post/{postId}", 42L)
+                        .principal(() -> "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JsonMapper.builder().build().writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        verifyNoInteractions(postContentRepository);
     }
 
     @Test

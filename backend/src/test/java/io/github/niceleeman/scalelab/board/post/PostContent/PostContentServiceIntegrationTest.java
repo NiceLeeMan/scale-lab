@@ -5,6 +5,7 @@ import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attac
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.AttachmentRepository;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
+import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateRequest;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
@@ -66,6 +67,37 @@ public class PostContentServiceIntegrationTest {
         assertEquals(2, reloadedAttachments.size());
         for (Attachment attachment : reloadedAttachments) {
             assertEquals(savedPost.getPostId(), attachment.getPostId());
+        }
+    }
+
+    @Test
+    @DisplayName("작성자가 제목과 본문을 수정하면 DB에 반영되고 기존 첨부는 유지된다")
+    void updatesPostTextAndPreservesAttachment() {
+        Long authorId = 1L;
+        Post original = postContentRepository.save(new Post(authorId, "테스트유저", "기존 제목", "기존 본문"));
+        Long postId = original.getPostId();
+
+        try {
+            long uploadRequestId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+            Attachment attachment = new Attachment(uploadRequestId, authorId, "existing.png",
+                    "uploads/" + UUID.randomUUID() + "/existing.png", FileType.IMAGE, "image/png", 1_024L);
+            attachment.attachToPost(postId);
+            Long fileId = attachmentRepository.save(attachment).getFileId();
+            PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문");
+
+            Long updatedPostId = postContentService.updatePost(postId, authorId, request);
+
+            Post updated = postContentRepository.findById(postId).orElseThrow();
+            assertEquals(postId, updatedPostId);
+            assertEquals(request.title(), updated.getTitle());
+            assertEquals(request.content(), updated.getContent());
+            assertEquals(original.getUserId(), updated.getUserId());
+            assertEquals(original.getNickname(), updated.getNickname());
+            assertEquals(original.getCreatedAt(), updated.getCreatedAt());
+            assertEquals(postId, attachmentRepository.findById(fileId).orElseThrow().getPostId());
+        } finally {
+            attachmentRepository.deleteAll(attachmentRepository.findAllByPostId(postId));
+            postContentRepository.deleteById(postId);
         }
     }
 }

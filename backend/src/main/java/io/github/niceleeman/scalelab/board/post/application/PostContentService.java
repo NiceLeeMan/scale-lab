@@ -5,6 +5,7 @@ import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attac
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.FileDeletionTaskRepository;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
+import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateRequest;
 import io.github.niceleeman.scalelab.board.post.application.validator.PostContentValidator;
 import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
 import io.github.niceleeman.scalelab.board.post.domain.PostException;
@@ -55,6 +56,23 @@ public class PostContentService {
                 post.getPostId(),
                 post.getCreatedAt()
         );
+    }
+
+    @Transactional
+    public Long updatePost(Long postId, Long requesterId, PostUpdateRequest request) {
+        Post post = postContentRepository.findById(postId)
+                .orElseThrow(() -> new PostException(PostErrorCode.POST_NOT_FOUND));
+
+        if (!post.getUserId().equals(requesterId)) {
+            throw new PostException(PostErrorCode.POST_UPDATE_ACCESS_DENIED);
+        }
+
+        int updatedRows = postContentRepository.updateContent(postId, requesterId, request.title(), request.content());
+        if (updatedRows == 0) {
+            throw new PostException(PostErrorCode.POST_NOT_FOUND);
+        }
+
+        return postId;
     }
 
     @Transactional
