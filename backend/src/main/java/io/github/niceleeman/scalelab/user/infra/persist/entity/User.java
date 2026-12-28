@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 
 @Entity
@@ -32,6 +33,12 @@ public class User {
             columnDefinition = "TEXT"
     )
     private String nickname;
+
+    @Column(name = "email", unique = true, length = 254)
+    private String email;
+
+    @Column(name = "password_hash", columnDefinition = "TEXT")
+    private String passwordHash;
 
     @NotNull
     @Enumerated(EnumType.STRING)
@@ -55,5 +62,10 @@ public class User {
         this.nickname = nickname;
     }
 
+    public User(String nickname, String email, String passwordHash) {
+        this(nickname);
+        this.email = Objects.requireNonNull(email, "email");
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
 
 }
