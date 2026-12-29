@@ -1,7 +1,5 @@
 package io.github.niceleeman.scalelab.board.comment.api.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -12,6 +10,7 @@ public record CommentListResponse(
 ) {
     public record Item(
             String commentId,
+            String authorId,
             String content,
             String authorNickname,
             OffsetDateTime createdAt

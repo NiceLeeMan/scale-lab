@@ -59,8 +59,8 @@ class CommentReadServiceTest {
         // when — 페이지 번호를 생략하고 댓글을 조회한다.
         CommentListResponse response = commentReadService.getCommentList(POST_ID, null);
 
-        // then — 1페이지가 선택되고 댓글의 네 필드가 응답에 담긴다.
-        CommentListResponse.Item item = new CommentListResponse.Item("101", "댓글 내용", "작성자", createdAt);
+        // then — 1페이지가 선택되고 댓글 정보가 응답에 담긴다.
+        CommentListResponse.Item item = new CommentListResponse.Item("101", null, "댓글 내용", "작성자", createdAt);
         assertEquals(new CommentListResponse(List.of(item), 1, List.of(1)), response);
     }
 

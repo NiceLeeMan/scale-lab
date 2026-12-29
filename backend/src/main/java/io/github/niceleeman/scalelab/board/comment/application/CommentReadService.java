@@ -46,6 +46,7 @@ public class CommentReadService {
                 .limit(PAGE_SIZE)
                 .map(comment -> new CommentListResponse.Item(
                         comment.getCommentId().toString(),
+                        comment.getAuthor() == null ? null : comment.getAuthor().getUserId().toString(),
                         comment.getContent(),
                         comment.getNickname(),
                         comment.getCreatedAt()

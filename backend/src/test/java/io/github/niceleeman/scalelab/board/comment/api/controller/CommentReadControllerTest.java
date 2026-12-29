@@ -42,7 +42,7 @@ class CommentReadControllerTest {
         // given — 서비스가 댓글 1개와 첫 페이지 번호를 반환한다.
         String createdAt = "2026-12-27T01:15:30Z";
         CommentListResponse.Item item = new CommentListResponse.Item(
-                "101", "댓글 내용", "작성자", OffsetDateTime.parse(createdAt)
+                "101", "7", "댓글 내용", "작성자", OffsetDateTime.parse(createdAt)
         );
         given(commentReadService.getCommentList(POST_ID, null))
                 .willReturn(new CommentListResponse(List.of(item), 1, List.of(1)));

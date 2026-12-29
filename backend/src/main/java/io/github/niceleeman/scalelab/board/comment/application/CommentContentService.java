@@ -2,6 +2,9 @@ package io.github.niceleeman.scalelab.board.comment.application;
 
 import io.github.niceleeman.scalelab.board.comment.api.dto.CommentCreateRequest;
 import io.github.niceleeman.scalelab.board.comment.api.dto.CommentCreateResponse;
+import io.github.niceleeman.scalelab.board.comment.api.dto.CommentDeleteResponse;
+import io.github.niceleeman.scalelab.board.comment.domain.CommentErrorCode;
+import io.github.niceleeman.scalelab.board.comment.domain.CommentException;
 import io.github.niceleeman.scalelab.board.comment.infra.persist.entity.Comment;
 import io.github.niceleeman.scalelab.board.comment.infra.persist.repository.CommentRepository;
 import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
@@ -50,5 +53,20 @@ public class CommentContentService {
                 comment.getNickname(),
                 comment.getCreatedAt()
         );
+    }
+
+    @Transactional
+    public CommentDeleteResponse deleteComment(Long postId, Long commentId, Long requesterId) {
+        commentRepository.findByCommentIdAndPost_PostId(commentId, postId)
+                .ifPresent(comment -> {
+                    User author = comment.getAuthor();
+                    if (author == null || !author.getUserId().equals(requesterId)) {
+                        throw new CommentException(CommentErrorCode.COMMENT_ACCESS_DENIED);
+                    }
+
+                    commentRepository.delete(comment);
+                });
+
+        return new CommentDeleteResponse(postId.toString(), commentId.toString());
     }
 }
