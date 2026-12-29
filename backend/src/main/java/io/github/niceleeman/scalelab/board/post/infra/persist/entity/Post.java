@@ -34,8 +34,7 @@ public class Post {
     @Column(name = "post_id")
     private Long postId;
 
-    @NotNull
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
 
     @NotNull

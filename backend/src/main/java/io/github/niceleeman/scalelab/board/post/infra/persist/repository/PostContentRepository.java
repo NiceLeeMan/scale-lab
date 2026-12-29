@@ -12,6 +12,10 @@ import org.springframework.stereotype.Repository;
 public interface PostContentRepository extends JpaRepository<Post,Long> {
 
     @Modifying
+    @Query("UPDATE Post p SET p.userId = NULL WHERE p.userId = :userId")
+    void detachUser(@Param("userId") Long userId);
+
+    @Modifying
     @Query("""
             UPDATE Post p
             SET p.title = :title, p.content = :content

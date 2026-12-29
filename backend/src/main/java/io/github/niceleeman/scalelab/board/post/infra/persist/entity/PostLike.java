@@ -19,7 +19,7 @@ public class PostLike {
     @Column(name = "like_id")
     private Long id;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
 
 

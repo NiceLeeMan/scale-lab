@@ -29,8 +29,7 @@ public class UploadRequest {
     @Column(name = "upload_request_id")
     private Long uploadRequestId;
 
-    @NotNull
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
 
     @NotNull
@@ -128,7 +127,7 @@ public class UploadRequest {
     }
 
     public void validateForCompletion(Long userId, OffsetDateTime now) {
-        if (!this.userId.equals(userId)) {
+        if (this.userId == null || !this.userId.equals(userId)) {
             throw new IllegalArgumentException("업로드 요청의 소유자가 아닙니다.");
         }
 

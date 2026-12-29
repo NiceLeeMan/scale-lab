@@ -36,7 +36,7 @@ public class PostContentValidator {
         }
 
         for (Attachment attachment : attachments) {
-            if (!attachment.getUserId().equals(userId)) {
+            if (attachment.getUserId() == null || !attachment.getUserId().equals(userId)) {
                 throw new IllegalArgumentException(
                         "본인이 업로드한 첨부파일만 연결할 수 있습니다."
                 );
