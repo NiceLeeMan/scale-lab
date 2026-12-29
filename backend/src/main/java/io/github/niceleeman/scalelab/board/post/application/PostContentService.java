@@ -63,7 +63,7 @@ public class PostContentService {
         Post post = postContentRepository.findById(postId)
                 .orElseThrow(() -> new PostException(PostErrorCode.POST_NOT_FOUND));
 
-        if (!post.getUserId().equals(requesterId)) {
+        if (post.getUserId() == null || !post.getUserId().equals(requesterId)) {
             throw new PostException(PostErrorCode.POST_UPDATE_ACCESS_DENIED);
         }
 
@@ -80,7 +80,7 @@ public class PostContentService {
         Post post = postContentRepository.findById(postId)
                 .orElseThrow(() -> new PostException(PostErrorCode.POST_NOT_FOUND));
 
-        if (!post.getUserId().equals(requesterId)) {
+        if (post.getUserId() == null || !post.getUserId().equals(requesterId)) {
             throw new PostException(PostErrorCode.POST_ACCESS_DENIED);
         }
 

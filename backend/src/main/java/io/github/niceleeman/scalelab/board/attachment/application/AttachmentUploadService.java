@@ -158,7 +158,7 @@ public class AttachmentUploadService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("업로드 요청이 존재하지 않습니다."));
 
-        if (!uploadRequest.getUserId().equals(userId)) {
+        if (uploadRequest.getUserId() == null || !uploadRequest.getUserId().equals(userId)) {
             throw new IllegalArgumentException("업로드 요청의 소유자가 아닙니다.");
         }
 
