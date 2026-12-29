@@ -35,8 +35,7 @@ public class Attachment {
     )
     private Long uploadRequestId;
 
-    @NotNull
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
 
     @Column(name = "post_id")

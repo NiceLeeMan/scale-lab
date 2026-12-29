@@ -29,8 +29,7 @@ public class UploadRequest {
     @Column(name = "upload_request_id")
     private Long uploadRequestId;
 
-    @NotNull
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
 
     @NotNull
