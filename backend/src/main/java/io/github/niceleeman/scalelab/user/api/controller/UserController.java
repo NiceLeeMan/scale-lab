@@ -1,6 +1,5 @@
 package io.github.niceleeman.scalelab.user.api.controller;
 
-import io.github.niceleeman.scalelab.global.exception.RequestAuthenticationException;
 import io.github.niceleeman.scalelab.user.api.dto.UserSignupRequest;
 import io.github.niceleeman.scalelab.user.api.dto.UserSignupResponse;
 import io.github.niceleeman.scalelab.user.application.UserService;
@@ -31,10 +30,6 @@ public class UserController {
 
     @DeleteMapping("/me")
     public ResponseEntity<Void> withdraw(Principal principal) {
-        if (principal == null) {
-            throw RequestAuthenticationException.required();
-        }
-
         Long userId = Long.valueOf(principal.getName());
         userService.withdraw(userId);
         return ResponseEntity.noContent().build();

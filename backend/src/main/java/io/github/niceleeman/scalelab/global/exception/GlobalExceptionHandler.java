@@ -32,6 +32,7 @@ public class GlobalExceptionHandler {
                 .body(new ApiErrorResponse("INVALID_INPUT", "요청 인자가 올바르지 않습니다."));
     }
 
+    // 인증 이후 회원 조회에 실패한 경우에도 기존 401 응답 계약을 유지한다.
     @ExceptionHandler(RequestAuthenticationException.class)
     public ResponseEntity<ApiErrorResponse> handleAuthenticationException(RequestAuthenticationException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
