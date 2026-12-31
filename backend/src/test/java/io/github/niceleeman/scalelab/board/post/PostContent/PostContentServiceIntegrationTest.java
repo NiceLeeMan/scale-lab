@@ -83,7 +83,7 @@ public class PostContentServiceIntegrationTest {
                     "uploads/" + UUID.randomUUID() + "/existing.png", FileType.IMAGE, "image/png", 1_024L);
             attachment.attachToPost(postId);
             Long fileId = attachmentRepository.save(attachment).getFileId();
-            PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문");
+            PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문", List.of(fileId));
 
             Long updatedPostId = postContentService.updatePost(postId, authorId, request);
 
