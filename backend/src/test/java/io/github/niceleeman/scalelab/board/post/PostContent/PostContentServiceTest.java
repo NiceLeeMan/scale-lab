@@ -3,6 +3,7 @@ package io.github.niceleeman.scalelab.board.post.PostContent;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileDeletionReason;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
+import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.AttachmentRepository;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.FileDeletionTaskRepository;
 import io.github.niceleeman.scalelab.board.post.api.controller.PostContentController;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
@@ -23,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,6 +54,7 @@ public class PostContentServiceTest {
     private PostContentRepository postContentRepository;
     private PostContentValidator validator;
     private FileDeletionTaskRepository fileDeletionTaskRepository;
+    private AttachmentRepository attachmentRepository;
     private PostContentService postContentService;
 
     @BeforeEach
@@ -59,7 +62,9 @@ public class PostContentServiceTest {
         postContentRepository = mock(PostContentRepository.class);
         validator = mock(PostContentValidator.class);
         fileDeletionTaskRepository = mock(FileDeletionTaskRepository.class);
-        postContentService = new PostContentService(postContentRepository, validator, fileDeletionTaskRepository);
+        attachmentRepository = mock(AttachmentRepository.class);
+        postContentService = new PostContentService(
+                postContentRepository, validator, fileDeletionTaskRepository, attachmentRepository);
     }
 
     @Test
@@ -152,7 +157,7 @@ public class PostContentServiceTest {
         Long postId = 42L;
         Long authorId = 1L;
         Post post = new Post(authorId, "테스트유저", "기존 제목", "기존 본문");
-        PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문");
+        PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문", List.of());
         given(postContentRepository.findById(postId)).willReturn(Optional.of(post));
         given(postContentRepository.updateContent(postId, authorId, request.title(), request.content())).willReturn(1);
 
@@ -162,18 +167,55 @@ public class PostContentServiceTest {
         verify(postContentRepository).updateContent(postId, authorId, request.title(), request.content());
     }
 
+    @Test
+    @DisplayName("수정 시 기존 첨부를 유지하고 새 파일을 연결하며 제외한 첨부만 정리 대상으로 등록한다")
+    void updatesPostWithKeptAddedAndRemovedAttachments() {
+        Long postId = 42L;
+        Long authorId = 1L;
+        Post post = new Post(authorId, "테스트유저", "기존 제목", "기존 본문");
+        Attachment kept = image(11L, authorId, postId);
+        Attachment removed = image(12L, authorId, postId);
+        Attachment added = image(13L, authorId, null);
+        PostUpdateRequest request = new PostUpdateRequest("수정 제목", "수정 본문", List.of(11L, 13L));
+        given(postContentRepository.findById(postId)).willReturn(Optional.of(post));
+        given(attachmentRepository.findAllByPostId(postId)).willReturn(List.of(kept, removed));
+        given(attachmentRepository.findAllById(request.fileIds())).willReturn(List.of(kept, added));
+        given(postContentRepository.updateContent(postId, authorId, request.title(), request.content())).willReturn(1);
+
+        Long updatedPostId = postContentService.updatePost(postId, authorId, request);
+
+        assertEquals(postId, updatedPostId);
+        assertEquals(postId, kept.getPostId());
+        assertEquals(postId, added.getPostId());
+        InOrder order = inOrder(fileDeletionTaskRepository, attachmentRepository);
+        order.verify(fileDeletionTaskRepository).insertDeletionTasksForAttachments(
+                postId, List.of(12L), FileDeletionReason.ATTACHMENT_REMOVED.name());
+        order.verify(attachmentRepository).deleteAll(List.of(removed));
+        verify(postContentRepository).updateContent(postId, authorId, request.title(), request.content());
+    }
+
+    private Attachment image(Long fileId, Long userId, Long postId) {
+        Attachment attachment = new Attachment(
+                fileId, userId, "image.png", "uploads/" + fileId, FileType.IMAGE, "image/png", 1_024L);
+        ReflectionTestUtils.setField(attachment, "fileId", fileId);
+        if (postId != null) {
+            attachment.attachToPost(postId);
+        }
+        return attachment;
+    }
+
     @ParameterizedTest
     @MethodSource("invalidTitles")
     @DisplayName("유효하지 않은 제목은 게시글 수정 요청에서 거부한다")
     void rejectsInvalidUpdateTitle(String title) throws Exception {
-        assertInvalidUpdate(new PostUpdateRequest(title, "수정 본문"));
+        assertInvalidUpdate(new PostUpdateRequest(title, "수정 본문", List.of()));
     }
 
     @ParameterizedTest
     @MethodSource("invalidContents")
     @DisplayName("유효하지 않은 본문은 게시글 수정 요청에서 거부한다")
     void rejectsInvalidUpdateContent(String content) throws Exception {
-        assertInvalidUpdate(new PostUpdateRequest("수정 제목", content));
+        assertInvalidUpdate(new PostUpdateRequest("수정 제목", content, List.of()));
     }
 
     private static Stream<String> invalidTitles() {
