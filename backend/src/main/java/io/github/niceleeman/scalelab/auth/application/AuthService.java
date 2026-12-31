@@ -2,6 +2,7 @@ package io.github.niceleeman.scalelab.auth.application;
 
 import io.github.niceleeman.scalelab.auth.api.dto.LoginRequest;
 import io.github.niceleeman.scalelab.auth.api.dto.LoginResponse;
+import io.github.niceleeman.scalelab.auth.api.dto.LogoutRequest;
 import io.github.niceleeman.scalelab.auth.domain.TokenType;
 import io.github.niceleeman.scalelab.auth.infra.jwt.IssuedToken;
 import io.github.niceleeman.scalelab.auth.infra.jwt.JwtTokenProvider;
@@ -53,5 +54,10 @@ public class AuthService {
         refreshTokenRepository.save(new RefreshToken(user, refreshToken.token(), refreshToken.expiresAt()));
 
         return new LoginResponse(accessToken.token(), refreshToken.token());
+    }
+
+    @Transactional
+    public void logout(Long userId, LogoutRequest request) {
+        refreshTokenRepository.revokeByTokenAndUserId(request.refreshToken(), userId);
     }
 }
