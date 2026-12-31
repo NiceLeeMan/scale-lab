@@ -40,10 +40,6 @@ public class CommentContentController {
             @RequestBody CommentCreateRequest request,
             Principal principal
     ) {
-        if (principal == null) {
-            throw RequestAuthenticationException.required();
-        }
-
         Long authorId = Long.valueOf(principal.getName());
         User author = userRepository.findById(authorId)
                 .orElseThrow(RequestAuthenticationException::required);
@@ -58,10 +54,6 @@ public class CommentContentController {
             @PathVariable("commentId") @Positive Long commentId,
             Principal principal
     ) {
-        if (principal == null) {
-            throw RequestAuthenticationException.required();
-        }
-
         Long requesterId = Long.valueOf(principal.getName());
         userRepository.findById(requesterId)
                 .orElseThrow(RequestAuthenticationException::required);

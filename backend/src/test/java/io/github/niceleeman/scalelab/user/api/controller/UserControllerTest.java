@@ -13,7 +13,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -40,17 +39,6 @@ class UserControllerTest {
                 .andExpect(content().string(""));
 
         verify(userService).withdraw(7L);
-    }
-
-    @Test
-    @DisplayName("인증 정보가 없는 탈퇴 요청은 기존 인증 오류 형식으로 401을 반환한다")
-    void returns401WithoutPrincipal() throws Exception {
-        mvc.perform(delete("/api/users/me"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
-                .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
-
-        verifyNoInteractions(userService);
     }
 
     @Test

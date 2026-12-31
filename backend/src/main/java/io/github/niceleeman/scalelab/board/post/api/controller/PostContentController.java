@@ -7,7 +7,6 @@ import io.github.niceleeman.scalelab.board.post.api.dto.PostDeleteResponse;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateResponse;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
-import io.github.niceleeman.scalelab.global.exception.RequestAuthenticationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
@@ -37,9 +36,9 @@ public class PostContentController {
     public ResponseEntity<PostCreateResponse> createPost(@Valid @RequestBody PostCreateRequest request,
                                                          Principal principal){
         Long userId = Long.valueOf(principal.getName());
-        String nickname = "HEELO"; //Principal에서 닉네임 추출
+        String nickname = "HEELO"; // TODO: 작성자 닉네임 처리는 별도 PR에서 개선한다.
 
-        PostCreateResponse response = postContentService.createPost(userId,nickname,request);
+        PostCreateResponse response = postContentService.createPost(userId, nickname, request);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(response);
@@ -51,10 +50,6 @@ public class PostContentController {
             @Valid @RequestBody PostUpdateRequest request,
             Principal principal
     ) {
-        if (principal == null) {
-            throw RequestAuthenticationException.required();
-        }
-
         Long requesterId = Long.valueOf(principal.getName());
         Long updatedPostId = postContentService.updatePost(postId, requesterId, request);
         return ResponseEntity.ok(new PostUpdateResponse(updatedPostId.toString()));
@@ -63,11 +58,6 @@ public class PostContentController {
     @DeleteMapping("/{postId}")
     public ResponseEntity<PostDeleteResponse> deletePost(@PathVariable("postId") @Positive Long postId,
                                                          Principal principal) {
-        // TODO: JWT 인증 모듈이 무인증 요청에 401을 반환하면 이 검사를 제거한다.
-        if (principal == null) {
-            throw RequestAuthenticationException.required();
-        }
-
         Long userId = Long.valueOf(principal.getName());
         Long deletedPostId = postContentService.deletePost(postId, userId);
         return ResponseEntity.ok(new PostDeleteResponse(deletedPostId.toString()));
