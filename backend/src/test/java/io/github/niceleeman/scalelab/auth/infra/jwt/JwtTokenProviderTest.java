@@ -51,7 +51,7 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("발급한 액세스 토큰이 유효하면 사용자 ID를 반환한다")
     void returnsUserIdForValidAccessToken() {
-        String token = jwtTokenProvider.issue(USER_ID, TokenType.ACCESS);
+        String token = jwtTokenProvider.issue(USER_ID, TokenType.ACCESS).token();
 
         assertEquals(USER_ID, jwtTokenProvider.validateToken(token));
     }
@@ -92,7 +92,7 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("리프레시 토큰은 요청 인증에 사용할 수 없다")
     void rejectsRefreshToken() {
-        String token = jwtTokenProvider.issue(USER_ID, TokenType.REFRESH);
+        String token = jwtTokenProvider.issue(USER_ID, TokenType.REFRESH).token();
 
         assertThrows(BadCredentialsException.class, () -> jwtTokenProvider.validateToken(token));
     }

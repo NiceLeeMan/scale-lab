@@ -3,7 +3,9 @@ package io.github.niceleeman.scalelab.auth.application;
 import io.github.niceleeman.scalelab.auth.api.dto.LoginRequest;
 import io.github.niceleeman.scalelab.auth.api.dto.LoginResponse;
 import io.github.niceleeman.scalelab.auth.domain.TokenType;
+import io.github.niceleeman.scalelab.auth.infra.jwt.IssuedToken;
 import io.github.niceleeman.scalelab.auth.infra.jwt.JwtTokenProvider;
+import io.github.niceleeman.scalelab.auth.infra.persist.repository.RefreshTokenRepository;
 import io.github.niceleeman.scalelab.user.domain.UserErrorCode;
 import io.github.niceleeman.scalelab.user.domain.UserException;
 import io.github.niceleeman.scalelab.user.domain.UserStatus;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +31,7 @@ class AuthServiceTest {
     private UserRepository userRepository;
     private PasswordEncoder passwordEncoder;
     private JwtTokenProvider jwtTokenProvider;
+    private RefreshTokenRepository refreshTokenRepository;
     private AuthService authService;
 
     @BeforeEach
@@ -35,7 +39,8 @@ class AuthServiceTest {
         userRepository = mock(UserRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtTokenProvider = mock(JwtTokenProvider.class);
-        authService = new AuthService(userRepository, passwordEncoder, jwtTokenProvider);
+        refreshTokenRepository = mock(RefreshTokenRepository.class);
+        authService = new AuthService(userRepository, passwordEncoder, jwtTokenProvider, refreshTokenRepository);
     }
 
     @Test
@@ -49,8 +54,10 @@ class AuthServiceTest {
         given(user.getPasswordHash()).willReturn("encoded-password");
         given(userRepository.findByEmail(request.email())).willReturn(Optional.of(user));
         given(passwordEncoder.matches(request.password(), "encoded-password")).willReturn(true);
-        given(jwtTokenProvider.issue(7L, TokenType.ACCESS)).willReturn("access-token");
-        given(jwtTokenProvider.issue(7L, TokenType.REFRESH)).willReturn("refresh-token");
+        given(jwtTokenProvider.issue(7L, TokenType.ACCESS))
+                .willReturn(new IssuedToken("access-token", Instant.now().plus(TokenType.ACCESS.lifetime())));
+        given(jwtTokenProvider.issue(7L, TokenType.REFRESH))
+                .willReturn(new IssuedToken("refresh-token", Instant.now().plus(TokenType.REFRESH.lifetime())));
 
         // when
         LoginResponse response = authService.login(request);
