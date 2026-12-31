@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
@@ -14,6 +15,7 @@ import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "file_deletion_tasks")
+@Getter
 public class FileDeletionTask {
 
     @Id
@@ -92,5 +94,36 @@ public class FileDeletionTask {
     ) {
         this.storageKey = storageKey;
         this.reason = reason;
+    }
+
+    public void markProcessing(OffsetDateTime startedAt) {
+        if (status != FileDeletionTaskStatus.PENDING) {
+            throw new IllegalStateException("대기 중인 삭제 작업만 처리할 수 있습니다.");
+        }
+
+        status = FileDeletionTaskStatus.PROCESSING;
+        attemptCount++;
+        processingStartedAt = startedAt;
+        completedAt = null;
+        lastError = null;
+    }
+
+    public void markCompleted(OffsetDateTime completedAt) {
+        requireProcessing();
+        status = FileDeletionTaskStatus.COMPLETED;
+        this.completedAt = completedAt;
+        lastError = null;
+    }
+
+    public void markFailed(String lastError) {
+        requireProcessing();
+        status = FileDeletionTaskStatus.FAILED;
+        this.lastError = lastError;
+    }
+
+    private void requireProcessing() {
+        if (status != FileDeletionTaskStatus.PROCESSING) {
+            throw new IllegalStateException("처리 중인 삭제 작업만 결과를 기록할 수 있습니다.");
+        }
     }
 }
