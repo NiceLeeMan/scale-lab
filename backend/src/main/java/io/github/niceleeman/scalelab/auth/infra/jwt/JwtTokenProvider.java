@@ -73,18 +73,22 @@ public class JwtTokenProvider {
     }
 
 
-    //JWT에서 토큰을 생성하는 행위를 issue라고 함.
-    public String issue(Long userId, TokenType tokenType) {
+    /**
+     * 사용자 ID와 토큰 종류로 JWT를 발급하고, 토큰 문자열과 만료 시각을 함께 반환한다.
+     * 반환한 만료 시각은 리프레시 토큰을 DB에 저장할 때 사용한다.
+     */
+    public IssuedToken issue(Long userId, TokenType tokenType) {
+        Instant expiresAt = Instant.now().plus(tokenType.lifetime());
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(userId.toString())
-                .expirationTime(Date.from(Instant.now().plus(tokenType.lifetime())))
+                .expirationTime(Date.from(expiresAt))
                 .claim("token_use", tokenType.claimValue())
                 .build();
         SignedJWT token = new SignedJWT(HEADER, claims);
 
         try {
             token.sign(signer);
-            return token.serialize();
+            return new IssuedToken(token.serialize(), expiresAt);
         } catch (JOSEException exception) {
             // 서명 처리 실패 시 원인을 보존해 서버 오류로 전달
             throw new IllegalStateException("Could not sign login token", exception);
