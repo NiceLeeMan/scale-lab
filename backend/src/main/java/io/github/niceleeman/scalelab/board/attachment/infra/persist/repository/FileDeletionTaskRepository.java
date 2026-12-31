@@ -36,4 +36,18 @@ public interface FileDeletionTaskRepository extends JpaRepository<FileDeletionTa
             ON CONFLICT (storage_key) DO NOTHING
             """, nativeQuery = true)
     void insertDeletionTasksForPostAttachments(@Param("postId") Long postId, @Param("reason") String reason);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO file_deletion_tasks (storage_key, reason)
+            SELECT f.storage_key, :reason
+            FROM files f
+            WHERE f.post_id = :postId AND f.file_id IN (:fileIds)
+            ON CONFLICT (storage_key) DO NOTHING
+            """, nativeQuery = true)
+    void insertDeletionTasksForAttachments(@Param("postId") Long postId,
+                                          @Param("fileIds") List<Long> fileIds,
+                                          @Param("reason") String reason);
+
+    boolean existsByStorageKeyIn(List<String> storageKeys);
 }

@@ -1,7 +1,10 @@
 package io.github.niceleeman.scalelab.board.post.application;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileDeletionReason;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
+import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.AttachmentRepository;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.FileDeletionTaskRepository;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateResponse;
@@ -22,13 +25,16 @@ public class PostContentService {
     private final PostContentRepository postContentRepository;
     private final PostContentValidator validator;
     private final FileDeletionTaskRepository fileDeletionTaskRepository;
+    private final AttachmentRepository attachmentRepository;
 
     public PostContentService(PostContentRepository postContentRepository,
                               PostContentValidator validator,
-                              FileDeletionTaskRepository fileDeletionTaskRepository) {
+                              FileDeletionTaskRepository fileDeletionTaskRepository,
+                              AttachmentRepository attachmentRepository) {
         this.postContentRepository = postContentRepository;
         this.validator = validator;
         this.fileDeletionTaskRepository = fileDeletionTaskRepository;
+        this.attachmentRepository = attachmentRepository;
     }
 
     @Transactional
@@ -67,12 +73,44 @@ public class PostContentService {
             throw new PostException(PostErrorCode.POST_UPDATE_ACCESS_DENIED);
         }
 
+        updateAttachments(postId, requesterId, request.fileIds());
+
         int updatedRows = postContentRepository.updateContent(postId, requesterId, request.title(), request.content());
         if (updatedRows == 0) {
             throw new PostException(PostErrorCode.POST_NOT_FOUND);
         }
 
         return postId;
+    }
+
+    private void updateAttachments(Long postId, Long requesterId, List<Long> fileIds) {
+        // 1. 최종 첨부 목록을 조회·검증하고, 추가·제거할 파일을 구분한다.
+        List<Attachment> current = attachmentRepository.findAllByPostId(postId);
+        List<Attachment> attachments = attachmentRepository.findAllById(fileIds);
+        validator.validateFinalAttachments(requesterId, postId, fileIds, attachments);
+        List<Attachment> added = attachments.stream()
+                .filter(attachment -> attachment.getPostId() == null)
+                .toList();
+        List<String> addedStorageKeys = added.stream().map(Attachment::getStorageKey).toList();
+        if (!addedStorageKeys.isEmpty() && fileDeletionTaskRepository.existsByStorageKeyIn(addedStorageKeys)) {
+            throw new AttachmentException(AttachmentErrorCode.FILE_NOT_ATTACHABLE);
+        }
+        List<Attachment> removed = current.stream()
+                .filter(attachment -> !fileIds.contains(attachment.getFileId()))
+                .toList();
+
+        // 2. 제거할 파일의 원본 정리 작업을 등록한 뒤 첨부 메타데이터를 삭제한다.
+        if (!removed.isEmpty()) {
+            List<Long> removedIds = removed.stream().map(Attachment::getFileId).toList();
+            fileDeletionTaskRepository.insertDeletionTasksForAttachments(
+                    postId, removedIds, FileDeletionReason.ATTACHMENT_REMOVED.name());
+            attachmentRepository.deleteAll(removed);
+        }
+
+        // 3. 최종 목록 중 새로 추가된 미연결 파일만 게시글에 연결한다.
+        for (Attachment attachment : added) {
+            attachment.attachToPost(postId);
+        }
     }
 
     @Transactional
