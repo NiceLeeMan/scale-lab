@@ -35,7 +35,7 @@ public class RefreshToken {
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private User user;
 
-    @Column(name = "token", nullable = false, unique = true, columnDefinition = "TEXT")
+    @Column(name = "token", unique = true, columnDefinition = "TEXT")
     private String token;
 
     @Column(name = "expires_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
