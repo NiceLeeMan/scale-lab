@@ -36,9 +36,8 @@ public class PostContentController {
     public ResponseEntity<PostCreateResponse> createPost(@Valid @RequestBody PostCreateRequest request,
                                                          Principal principal){
         Long userId = Long.valueOf(principal.getName());
-        String nickname = "HEELO"; // TODO: 작성자 닉네임 처리는 별도 PR에서 개선한다.
 
-        PostCreateResponse response = postContentService.createPost(userId, nickname, request);
+        PostCreateResponse response = postContentService.createPost(userId, request);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(response);
