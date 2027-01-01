@@ -1,6 +1,8 @@
 package io.github.niceleeman.scalelab.board.attachment.infra.storage;
 
 
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,8 +72,7 @@ public class S3StorageClient {
 
         }catch (S3Exception e) {
             if (e.statusCode() == 404) {
-                throw new IllegalArgumentException(
-                        "업로드된 원본이 존재하지 않습니다.", e);
+                throw new AttachmentException(AttachmentErrorCode.UPLOADED_FILE_NOT_FOUND, e);
             }
             throw e;
         }
@@ -89,8 +90,7 @@ public class S3StorageClient {
             return s3Client.getObject(request);
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
-                throw new IllegalArgumentException(
-                        "업로드된 원본이 존재하지 않습니다.", e);
+                throw new AttachmentException(AttachmentErrorCode.UPLOADED_FILE_NOT_FOUND, e);
             }
 
             throw e;

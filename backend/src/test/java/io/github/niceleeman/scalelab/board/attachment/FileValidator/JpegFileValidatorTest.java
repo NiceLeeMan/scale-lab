@@ -1,5 +1,8 @@
 package io.github.niceleeman.scalelab.board.attachment.FileValidator;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
+
 import io.github.niceleeman.scalelab.board.attachment.application.validator.JpegFileValidator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,20 +69,20 @@ public class JpegFileValidatorTest {
         byte[] content = createJpeg(1, 1);
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validator.validate(new ByteArrayInputStream(content), contentType));
 
-        assertEquals("JPEG 파일의 신고 MIME이 일치하지 않습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.INVALID_CONTENT_TYPE, exception.getErrorCode());
     }
 
     @Test
     @DisplayName("빈 파일은 거부한다") //이거 이미 공통모듈에서 검증하는지 확인.
     void rejectsEmptyFile() {
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(new byte[0]));
 
-        assertEquals("파일 크기가 허용 범위를 벗어났습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED, exception.getErrorCode());
     }
 
     @Test
@@ -99,10 +102,10 @@ public class JpegFileValidatorTest {
         byte[] content = Arrays.copyOf(createJpeg(1, 1), MAX_IMAGE_SIZE_BYTES + 1);
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
-        assertEquals("파일 크기가 허용 범위를 벗어났습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED, exception.getErrorCode());
     }
 
     @Test
@@ -112,10 +115,10 @@ public class JpegFileValidatorTest {
         byte[] content = {(byte) 0x89, 0x50, 0x4E, 0x47};
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
-        assertEquals("JPEG 시그니처가 일치하지 않습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.INVALID_FILE_CONTENT, exception.getErrorCode());
     }
 
     @Test
@@ -125,10 +128,10 @@ public class JpegFileValidatorTest {
         byte[] content = {(byte) 0xFF};
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
-        assertEquals("JPEG 시그니처가 일치하지 않습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.INVALID_FILE_CONTENT, exception.getErrorCode());
     }
 
     @Test
@@ -138,9 +141,10 @@ public class JpegFileValidatorTest {
         byte[] content = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xD9};
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
+        assertEquals(AttachmentErrorCode.INVALID_FILE_CONTENT, exception.getErrorCode());
         assertInstanceOf(IOException.class, exception.getCause());
     }
 
@@ -152,10 +156,10 @@ public class JpegFileValidatorTest {
         byte[] content = createJpeg(width, height);
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
-        assertEquals("이미지 해상도 또는 총 픽셀 수가 허용 범위를 초과했습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.INVALID_FILE_CONTENT, exception.getErrorCode());
     }
 
     @ParameterizedTest
@@ -179,10 +183,10 @@ public class JpegFileValidatorTest {
         assertReadableDimensions(content, 1, 1);
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
-        assertEquals("JPEG 파일을 읽거나 디코딩할 수 없습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.INVALID_FILE_CONTENT, exception.getErrorCode());
         assertInstanceOf(IOException.class, exception.getCause());
     }
 
@@ -196,10 +200,10 @@ public class JpegFileValidatorTest {
         assertReadableDimensions(content, 8193, 1);
 
         // when & then
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(AttachmentException.class,
                 () -> validate(content));
 
-        assertEquals("이미지 해상도 또는 총 픽셀 수가 허용 범위를 초과했습니다.", exception.getMessage());
+        assertEquals(AttachmentErrorCode.INVALID_FILE_CONTENT, exception.getErrorCode());
     }
 
     @Test

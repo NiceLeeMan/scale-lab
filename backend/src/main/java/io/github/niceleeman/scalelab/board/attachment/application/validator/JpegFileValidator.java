@@ -1,8 +1,11 @@
 package io.github.niceleeman.scalelab.board.attachment.application.validator;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.ImageIO;
+import javax.imageio.IIOException;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
@@ -35,6 +38,8 @@ public class JpegFileValidator implements FileFormatValidator {
             validateSignature(new ByteArrayInputStream(content));
             validateDimensions(new ByteArrayInputStream(content));
             validateDecoding(new ByteArrayInputStream(content));
+        } catch (IIOException e) {
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT, e);
         } catch (IOException e) {
             throw new IllegalArgumentException("JPEG 파일을 읽거나 디코딩할 수 없습니다.", e);
         }
@@ -42,7 +47,7 @@ public class JpegFileValidator implements FileFormatValidator {
 
     private void validateContentType(String declaredContentType) {
         if (!"image/jpeg".equals(declaredContentType)) {
-            throw new IllegalArgumentException("JPEG 파일의 신고 MIME이 일치하지 않습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_CONTENT_TYPE);
         }
     }
 
@@ -50,7 +55,7 @@ public class JpegFileValidator implements FileFormatValidator {
         // 무제한으로 읽지 않고, 제한 초과 여부를 판별할 한 바이트까지만 읽는다.
         byte[] content = inputStream.readNBytes(MAX_IMAGE_SIZE_BYTES + 1);
         if (content.length == 0 || content.length > MAX_IMAGE_SIZE_BYTES) {
-            throw new IllegalArgumentException("파일 크기가 허용 범위를 벗어났습니다.");
+            throw new AttachmentException(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED);
         }
         return content;
     }
@@ -61,7 +66,7 @@ public class JpegFileValidator implements FileFormatValidator {
         if (signature.length < 2
                 || (signature[0] & 0xFF) != 0xFF
                 || (signature[1] & 0xFF) != 0xD8) {
-            throw new IllegalArgumentException("JPEG 시그니처가 일치하지 않습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
     }
 
@@ -72,7 +77,7 @@ public class JpegFileValidator implements FileFormatValidator {
         int height = dimensions.height();
 
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("이미지 크기가 유효하지 않습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
 
         long pixelCount = (long) width * height;
@@ -81,8 +86,7 @@ public class JpegFileValidator implements FileFormatValidator {
         if (width > MAX_WIDTH
                 || height > MAX_HEIGHT
                 || pixelCount > MAX_PIXEL_COUNT) {
-            throw new IllegalArgumentException(
-                    "이미지 해상도 또는 총 픽셀 수가 허용 범위를 초과했습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
     }
 
@@ -120,7 +124,7 @@ public class JpegFileValidator implements FileFormatValidator {
         BufferedImage image = decodeImage(inputStream);
 
         if (image == null) {
-            throw new IllegalArgumentException("이미지를 디코딩할 수 없습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
 
         // 검증 목적이므로 복원한 이미지는 사용 후 정리한다.

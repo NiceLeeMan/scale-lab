@@ -2,6 +2,8 @@ package io.github.niceleeman.scalelab.board.attachment.FileValidator;
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareRequest;
 import io.github.niceleeman.scalelab.board.attachment.application.validator.FileMetaDataValidator;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -22,7 +24,7 @@ public class FilenameValidationTest {
     @DisplayName("잘못된 파일명은 거부한다")
     public void rejectsInvalidFilename(
             String filename,
-            String expectedMessage
+            AttachmentErrorCode expectedCode
     ) {
         // given
         UploadPrepareRequest request = new UploadPrepareRequest(
@@ -32,31 +34,31 @@ public class FilenameValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
-        assertEquals(expectedMessage, exception.getMessage());
+        assertEquals(expectedCode, exception.getErrorCode());
     }
 
     static List<Arguments> invalidFilenames() {
         return List.of(
                 Arguments.of(
                         " ",
-                        "파일명은 1~255자여야 합니다."
+                        AttachmentErrorCode.INVALID_FILENAME
                 ),
                 Arguments.of(
                         "a".repeat(252) + ".png",
-                        "파일명은 1~255자여야 합니다."
+                        AttachmentErrorCode.INVALID_FILENAME
                 ),
                 Arguments.of(
                         "폴더/사진.png",
-                        "파일명에 경로 구분자를 사용할 수 없습니다."
+                        AttachmentErrorCode.INVALID_FILENAME
                 ),
                 Arguments.of(
                         "사진\n.png",
-                        "파일명에 제어문자를 사용할 수 없습니다."
+                        AttachmentErrorCode.INVALID_FILENAME
                 )
         );
     }

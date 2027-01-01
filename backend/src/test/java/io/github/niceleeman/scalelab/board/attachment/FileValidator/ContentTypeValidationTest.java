@@ -2,6 +2,8 @@ package io.github.niceleeman.scalelab.board.attachment.FileValidator;
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareRequest;
 import io.github.niceleeman.scalelab.board.attachment.application.validator.FileMetaDataValidator;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -24,14 +26,14 @@ public class ContentTypeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "유효하지 않은 MIME 타입입니다.",
-                exception.getMessage()
+                AttachmentErrorCode.INVALID_CONTENT_TYPE,
+                exception.getErrorCode()
         );
     }
 
@@ -46,14 +48,14 @@ public class ContentTypeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "구체적인 MIME 타입이 필요합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.INVALID_CONTENT_TYPE,
+                exception.getErrorCode()
         );
     }
 
@@ -68,14 +70,14 @@ public class ContentTypeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "구체적인 MIME 타입이 필요합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.INVALID_CONTENT_TYPE,
+                exception.getErrorCode()
         );
     }
 }

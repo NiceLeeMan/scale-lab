@@ -2,6 +2,8 @@ package io.github.niceleeman.scalelab.board.attachment.FileValidator;
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareRequest;
 import io.github.niceleeman.scalelab.board.attachment.application.validator.FileMetaDataValidator;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -24,14 +26,14 @@ public class FileSizeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일 크기는 1~5242880바이트여야 합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED,
+                exception.getErrorCode()
         );
     }
 
@@ -80,14 +82,14 @@ public class FileSizeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일 크기는 1~5242880바이트여야 합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED,
+                exception.getErrorCode()
         );
     }
 
@@ -102,14 +104,14 @@ public class FileSizeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일 크기는 1~20971520바이트여야 합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED,
+                exception.getErrorCode()
         );
     }
 
@@ -158,14 +160,14 @@ public class FileSizeValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일 크기는 1~20971520바이트여야 합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED,
+                exception.getErrorCode()
         );
     }
 }

@@ -1,8 +1,11 @@
 package io.github.niceleeman.scalelab.board.attachment.application.validator;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.ImageIO;
+import javax.imageio.IIOException;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
@@ -40,6 +43,8 @@ public class PngFileValidator implements FileFormatValidator {
             validateSignature(new ByteArrayInputStream(content));
             validateDimensions(new ByteArrayInputStream(content));
             validateDecoding(new ByteArrayInputStream(content));
+        } catch (IIOException e) {
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT, e);
         } catch (IOException e) {
             throw new IllegalArgumentException("PNG 파일을 읽거나 디코딩할 수 없습니다.", e);
         }
@@ -47,7 +52,7 @@ public class PngFileValidator implements FileFormatValidator {
 
     private void validateContentType(String declaredContentType) {
         if (!"image/png".equals(declaredContentType)) {
-            throw new IllegalArgumentException("PNG 파일의 신고 MIME이 일치하지 않습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_CONTENT_TYPE);
         }
     }
 
@@ -56,7 +61,7 @@ public class PngFileValidator implements FileFormatValidator {
         byte[] content = inputStream.readNBytes(MAX_IMAGE_SIZE_BYTES + 1);
 
         if (content.length == 0 || content.length > MAX_IMAGE_SIZE_BYTES) {
-            throw new IllegalArgumentException("파일 크기가 허용 범위를 벗어났습니다.");
+            throw new AttachmentException(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED);
         }
 
         return content;
@@ -66,7 +71,7 @@ public class PngFileValidator implements FileFormatValidator {
         byte[] signature = inputStream.readNBytes(PNG_SIGNATURE.length);
 
         if (!Arrays.equals(signature, PNG_SIGNATURE)) {
-            throw new IllegalArgumentException("PNG 시그니처가 일치하지 않습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
     }
 
@@ -77,7 +82,7 @@ public class PngFileValidator implements FileFormatValidator {
         int height = dimensions.height();
 
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("이미지 크기가 유효하지 않습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
 
         long pixelCount = (long) width * height;
@@ -85,8 +90,7 @@ public class PngFileValidator implements FileFormatValidator {
         if (width > MAX_WIDTH
                 || height > MAX_HEIGHT
                 || pixelCount > MAX_PIXEL_COUNT) {
-            throw new IllegalArgumentException(
-                    "이미지 해상도 또는 총 픽셀 수가 허용 범위를 초과했습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
     }
 
@@ -121,7 +125,7 @@ public class PngFileValidator implements FileFormatValidator {
         BufferedImage image = decodeImage(inputStream);
 
         if (image == null) {
-            throw new IllegalArgumentException("이미지를 디코딩할 수 없습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILE_CONTENT);
         }
     }
 
