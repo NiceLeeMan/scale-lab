@@ -4,22 +4,29 @@ import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.AttachmentRepository;
 import io.github.niceleeman.scalelab.board.attachment.infra.storage.S3StorageClient;
+import io.github.niceleeman.scalelab.board.post.api.controller.PostReadController;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostDetailResponse;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostListResponse;
 import io.github.niceleeman.scalelab.board.post.application.PostReadService;
 import io.github.niceleeman.scalelab.board.post.application.PostViewCounter;
+import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
+import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.projection.PostListProjection;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostLikeRepository;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostReadRepository;
+import io.github.niceleeman.scalelab.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.Pageable;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -34,6 +41,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class PostReadServiceTest {
 
@@ -151,15 +161,47 @@ public class PostReadServiceTest {
 
     @Test
     @DisplayName("존재하지 않는 게시글은 나머지 정보를 조회하거나 조회수를 올리지 않는다")
-    void stopsWhenPostDoesNotExist() {
+    void stopsWhenPostDoesNotExist() throws Exception {
         // given
         given(postReadRepository.findById(1L)).willReturn(Optional.empty());
 
         // when & then
-        assertThrows(NoSuchElementException.class, () -> postReadService.getDetails(1L, 5L));
+        PostException exception = assertThrows(PostException.class, () -> postReadService.getDetails(1L, 5L));
+        assertEquals(PostErrorCode.POST_NOT_FOUND, exception.getErrorCode());
+        mockMvc().perform(get("/api/posts/1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
 
         // then: 게시글 조회에 실패하면 후속 작업을 호출하지 않는다.
         verifyNoInteractions(postLikeRepository, attachmentRepository, s3StorageClient, postViewCounter);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"invalid", "", "2147483648", "-1", "0", "42949674"})
+    @DisplayName("페이지 형식 또는 범위가 잘못되면 400 INVALID_INPUT을 반환한다")
+    void rejectsInvalidPage(String page) throws Exception {
+        mockMvc().perform(get("/api/posts").param("page", page))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        verifyNoInteractions(postReadRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"invalid", "latest", ""})
+    @DisplayName("정렬 값이 잘못되면 400 INVALID_INPUT을 반환한다")
+    void rejectsInvalidSort(String sort) throws Exception {
+        mockMvc().perform(get("/api/posts").param("sort", sort))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        verifyNoInteractions(postReadRepository);
+    }
+
+    private MockMvc mockMvc() {
+        return MockMvcBuilders.standaloneSetup(new PostReadController(postReadService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
     }
 
     private Post mockPostWithDetails(long postId, OffsetDateTime createdAt) {

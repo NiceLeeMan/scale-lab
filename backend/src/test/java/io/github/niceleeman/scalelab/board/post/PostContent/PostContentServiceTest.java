@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,6 +51,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -229,6 +231,33 @@ public class PostContentServiceTest {
             attachment.attachToPost(postId);
         }
         return attachment;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false, 404, FILE_NOT_FOUND", "true, 409, FILE_NOT_ATTACHABLE"})
+    @DisplayName("게시글 생성의 첨부파일 검증 실패는 기존 오류 코드로 응답한다")
+    void returnsAttachmentErrorForInvalidCreation(boolean alreadyAttached, int expectedStatus,
+                                                  String expectedCode) throws Exception {
+        given(userRepository.findById(1L)).willReturn(Optional.of(new User("작성자")));
+        given(attachmentRepository.findAllById(List.of(11L)))
+                .willReturn(alreadyAttached ? List.of(image(11L, 1L, 42L)) : List.of());
+        PostContentService service = new PostContentService(postContentRepository,
+                new PostContentValidator(attachmentRepository), fileDeletionTaskRepository,
+                attachmentRepository, userRepository);
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new PostContentController(service))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        mvc.perform(post("/api/post/create")
+                        .principal(() -> "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"제목","content":"본문","fileIds":[11]}
+                                """))
+                .andExpect(status().is(expectedStatus))
+                .andExpect(jsonPath("$.code").value(expectedCode));
+
+        verifyNoInteractions(postContentRepository, fileDeletionTaskRepository);
     }
 
     @ParameterizedTest
