@@ -7,6 +7,8 @@ import io.github.niceleeman.scalelab.board.attachment.infra.storage.S3StorageCli
 import io.github.niceleeman.scalelab.board.post.api.controller.PostReadController;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
+import io.github.niceleeman.scalelab.user.infra.persist.entity.User;
+import io.github.niceleeman.scalelab.user.infra.persist.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,8 +42,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @MockitoBean(types = {S3Client.class, S3Presigner.class})
 public class PostReadDetailsIntegrationTest {
 
-    private static final long AUTHOR_ID = 1L;
-    private static final String AUTHOR_NICKNAME = "테스트 작성자";
     private static final String TITLE = "테스트 제목";
     private static final String CONTENT = "테스트 본문";
 
@@ -55,6 +55,9 @@ public class PostReadDetailsIntegrationTest {
     private AttachmentRepository attachmentRepository;
 
     @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -65,10 +68,12 @@ public class PostReadDetailsIntegrationTest {
 
     private final List<Long> createdPostIds = new ArrayList<>();
     private final List<Long> createdFileIds = new ArrayList<>();
+    private User author;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
+        author = userRepository.save(new User("작성자-" + UUID.randomUUID()));
         mvc = MockMvcBuilders.standaloneSetup(postReadController).build();
     }
 
@@ -79,6 +84,7 @@ public class PostReadDetailsIntegrationTest {
             jdbcTemplate.update("DELETE FROM post_likes WHERE post_id = ?", postId);
             jdbcTemplate.update("DELETE FROM posts WHERE post_id = ?", postId);
         }
+        userRepository.delete(author);
     }
 
     @Test
@@ -141,8 +147,8 @@ public class PostReadDetailsIntegrationTest {
         // then: 게시글 정보와 해당 게시글에 연결된 첨부파일만 반환한다.
         response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.postId").value(Long.toString(postId)))
-                .andExpect(jsonPath("$.authorId").value(is(AUTHOR_ID), Long.class))
-                .andExpect(jsonPath("$.authorNickname").value(AUTHOR_NICKNAME))
+                .andExpect(jsonPath("$.authorId").value(is(author.getUserId()), Long.class))
+                .andExpect(jsonPath("$.authorNickname").value(author.getNickname()))
                 .andExpect(jsonPath("$.title").value(TITLE))
                 .andExpect(jsonPath("$.content").value(CONTENT))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
@@ -155,14 +161,14 @@ public class PostReadDetailsIntegrationTest {
     @DisplayName("추천 여부는 요청 사용자와 게시글에 따라 달라지고 추천 취소가 반영된다")
     void returnsCurrentLikeStatusForTheRequestingUser() throws Exception {
         // given: 각 사용자가 서로 다른 게시글에 추천을 누른 상태를 준비한다.
-        long anotherUserId = 2L;
+        long anotherUserId = author.getUserId() + 1;
         long postId = createPost(List.of());
         long anotherPostId = createPost(List.of());
-        jdbcTemplate.update("INSERT INTO post_likes (post_id, user_id) VALUES (?, ?)", postId, AUTHOR_ID);
+        jdbcTemplate.update("INSERT INTO post_likes (post_id, user_id) VALUES (?, ?)", postId, author.getUserId());
         jdbcTemplate.update("INSERT INTO post_likes (post_id, user_id) VALUES (?, ?)", anotherPostId, anotherUserId);
 
         // when & then: 같은 글의 추천 여부는 요청한 사용자를 기준으로 판단한다.
-        mvc.perform(get("/api/posts/{postId}", postId).principal(() -> Long.toString(AUTHOR_ID)))
+        mvc.perform(get("/api/posts/{postId}", postId).principal(() -> author.getUserId().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.likedByMe").value(true));
         mvc.perform(get("/api/posts/{postId}", postId).principal(() -> Long.toString(anotherUserId)))
@@ -170,10 +176,10 @@ public class PostReadDetailsIntegrationTest {
                 .andExpect(jsonPath("$.likedByMe").value(false));
 
         // given: 대상 게시글의 추천을 취소한다.
-        jdbcTemplate.update("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?", postId, AUTHOR_ID);
+        jdbcTemplate.update("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?", postId, author.getUserId());
 
         // when & then: 추천을 취소한 사용자가 다시 조회한다.
-        mvc.perform(get("/api/posts/{postId}", postId).principal(() -> Long.toString(AUTHOR_ID)))
+        mvc.perform(get("/api/posts/{postId}", postId).principal(() -> author.getUserId().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.likedByMe").value(false));
     }
@@ -221,7 +227,7 @@ public class PostReadDetailsIntegrationTest {
 
     private long createPost(List<Long> fileIds) {
         long postId = postContentService.createPost(
-                AUTHOR_ID, AUTHOR_NICKNAME, new PostCreateRequest(TITLE, CONTENT, fileIds)
+                author.getUserId(), new PostCreateRequest(TITLE, CONTENT, fileIds)
         ).postId();
         createdPostIds.add(postId);
         return postId;
@@ -231,7 +237,7 @@ public class PostReadDetailsIntegrationTest {
         long uploadRequestId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
         String storageKey = "uploads/" + UUID.randomUUID() + "/" + filename;
         Attachment attachment = attachmentRepository.save(new Attachment(
-                uploadRequestId, AUTHOR_ID, filename, storageKey, FileType.IMAGE, "image/png", sizeBytes
+                uploadRequestId, author.getUserId(), filename, storageKey, FileType.IMAGE, "image/png", sizeBytes
         ));
         createdFileIds.add(attachment.getFileId());
         return attachment;

@@ -9,6 +9,8 @@ import io.github.niceleeman.scalelab.board.post.api.dto.PostUpdateRequest;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
+import io.github.niceleeman.scalelab.user.infra.persist.entity.User;
+import io.github.niceleeman.scalelab.user.infra.persist.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,12 +38,16 @@ public class PostContentServiceIntegrationTest {
     @Autowired
     private AttachmentRepository attachmentRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @Test
     @DisplayName("게시글을 생성하고 첨부파일 두 개의 연결을 DB에 반영한다")
     void createsPostAndPersistsBothAttachmentLinks() {
         
         // given 같은 작성자 소유의 미연결 첨부파일 두 건을 저장한다.
-        Long userId = 1L;
+        User author = userRepository.save(new User("작성자-" + UUID.randomUUID()));
+        Long userId = author.getUserId();
         long firstUploadRequestId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
         String storageKeyPrefix = "uploads/" + UUID.randomUUID() + "/";
 
@@ -53,20 +59,27 @@ public class PostContentServiceIntegrationTest {
         ));
 
         // given 저장된 첨부파일 ID로 게시글 생성 요청을 준비한다.
-        String nickname = "테스트유저";
         List<Long> fileIds = savedAttachments.stream().map(Attachment::getFileId).toList();
         PostCreateRequest request = new PostCreateRequest("테스트 제목", "테스트 본문", fileIds);
 
         // when 게시글을 생성하고 응답을 받는다.
-        PostCreateResponse response = postContentService.createPost(userId, nickname, request);
+        PostCreateResponse response = postContentService.createPost(userId, request);
 
-        // then DB에서 게시글과 첨부파일을 다시 조회해 두 첨부파일의 연결을 확인한다.
-        Post savedPost = postContentRepository.findById(response.postId()).orElseThrow();
-        List<Attachment> reloadedAttachments = attachmentRepository.findAllById(fileIds);
+        try {
+            // then DB에서 게시글과 첨부파일을 다시 조회해 두 첨부파일의 연결을 확인한다.
+            Post savedPost = postContentRepository.findById(response.postId()).orElseThrow();
+            List<Attachment> reloadedAttachments = attachmentRepository.findAllById(fileIds);
 
-        assertEquals(2, reloadedAttachments.size());
-        for (Attachment attachment : reloadedAttachments) {
-            assertEquals(savedPost.getPostId(), attachment.getPostId());
+            assertEquals(userId, savedPost.getUserId());
+            assertEquals(author.getNickname(), savedPost.getNickname());
+            assertEquals(2, reloadedAttachments.size());
+            for (Attachment attachment : reloadedAttachments) {
+                assertEquals(savedPost.getPostId(), attachment.getPostId());
+            }
+        } finally {
+            attachmentRepository.deleteAllById(fileIds);
+            postContentRepository.deleteById(response.postId());
+            userRepository.deleteById(userId);
         }
     }
 

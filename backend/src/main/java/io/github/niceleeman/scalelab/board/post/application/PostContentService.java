@@ -14,6 +14,9 @@ import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
 import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
+import io.github.niceleeman.scalelab.global.exception.RequestAuthenticationException;
+import io.github.niceleeman.scalelab.user.infra.persist.entity.User;
+import io.github.niceleeman.scalelab.user.infra.persist.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -26,30 +29,34 @@ public class PostContentService {
     private final PostContentValidator validator;
     private final FileDeletionTaskRepository fileDeletionTaskRepository;
     private final AttachmentRepository attachmentRepository;
+    private final UserRepository userRepository;
 
     public PostContentService(PostContentRepository postContentRepository,
                               PostContentValidator validator,
                               FileDeletionTaskRepository fileDeletionTaskRepository,
-                              AttachmentRepository attachmentRepository) {
+                              AttachmentRepository attachmentRepository,
+                              UserRepository userRepository) {
         this.postContentRepository = postContentRepository;
         this.validator = validator;
         this.fileDeletionTaskRepository = fileDeletionTaskRepository;
         this.attachmentRepository = attachmentRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional
     public PostCreateResponse createPost(
             Long userId,
-            String nickname,
             PostCreateRequest request
     ) {
+        User author = userRepository.findById(userId)
+                .orElseThrow(RequestAuthenticationException::required);
 
         // 1. 첨부파일이 있다면 조회하여 소유권과 연결 가능 여부를 검증한다.
         List<Attachment> attachments = validator.findAndValidateAttachments(userId,request.fileIds());
 
         // 2. 게시글을 생성하고 저장한다.
         Post post = postContentRepository.save(
-                new Post(userId, nickname, request.title(), request.content())
+                new Post(userId, author.getNickname(), request.title(), request.content())
         );
 
         // 3. 검증한 첨부파일을 생성된 게시글과 연결한다.

@@ -16,11 +16,15 @@ import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostContentRepository;
 import io.github.niceleeman.scalelab.global.exception.GlobalExceptionHandler;
+import io.github.niceleeman.scalelab.global.exception.RequestAuthenticationException;
+import io.github.niceleeman.scalelab.user.infra.persist.entity.User;
+import io.github.niceleeman.scalelab.user.infra.persist.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
@@ -55,6 +59,7 @@ public class PostContentServiceTest {
     private PostContentValidator validator;
     private FileDeletionTaskRepository fileDeletionTaskRepository;
     private AttachmentRepository attachmentRepository;
+    private UserRepository userRepository;
     private PostContentService postContentService;
 
     @BeforeEach
@@ -63,8 +68,9 @@ public class PostContentServiceTest {
         validator = mock(PostContentValidator.class);
         fileDeletionTaskRepository = mock(FileDeletionTaskRepository.class);
         attachmentRepository = mock(AttachmentRepository.class);
+        userRepository = mock(UserRepository.class);
         postContentService = new PostContentService(
-                postContentRepository, validator, fileDeletionTaskRepository, attachmentRepository);
+                postContentRepository, validator, fileDeletionTaskRepository, attachmentRepository, userRepository);
     }
 
     @Test
@@ -76,6 +82,7 @@ public class PostContentServiceTest {
         Long userId = 1L;
         String nickname = "테스트유저";
         PostCreateRequest request = new PostCreateRequest("테스트 제목", "테스트 본문", List.of());
+        given(userRepository.findById(userId)).willReturn(Optional.of(new User(nickname)));
 
         //given_2: 저장이 성공했다고 가정하고, save()가 반환할 결과를 미리 설정
         Long expectedPostId = 42L;
@@ -89,11 +96,15 @@ public class PostContentServiceTest {
         given(postContentRepository.save(any(Post.class))).willReturn(savedPost);
 
         // when 게시글을 생성한다.
-        PostCreateResponse response = postContentService.createPost(userId, nickname, request);
+        PostCreateResponse response = postContentService.createPost(userId, request);
         
         // then 응답으로 반환된 게시글 정보를 확인한다.
         assertEquals(expectedPostId, response.postId());
         assertEquals(expectedCreatedAt, response.createdAt());
+        ArgumentCaptor<Post> postCaptor = ArgumentCaptor.forClass(Post.class);
+        verify(postContentRepository).save(postCaptor.capture());
+        assertEquals(userId, postCaptor.getValue().getUserId());
+        assertEquals(nickname, postCaptor.getValue().getNickname());
     }
 
     @Test
@@ -103,6 +114,7 @@ public class PostContentServiceTest {
         Long userId = 1L;
         String nickname = "테스트유저";
         PostCreateRequest request = new PostCreateRequest("테스트 제목", "테스트 본문", List.of(11L, 12L));
+        given(userRepository.findById(userId)).willReturn(Optional.of(new User(nickname)));
 
         // given_2 검증을 통과할 첨부파일과 저장된 게시글을 준비한다.
         Attachment firstAttachment = new Attachment(
@@ -121,7 +133,7 @@ public class PostContentServiceTest {
         given(postContentRepository.save(any(Post.class))).willReturn(savedPost);
 
         // when 게시글을 생성한다.
-        postContentService.createPost(userId, nickname, request);
+        postContentService.createPost(userId, request);
 
         // then 두 첨부파일에 저장된 게시글 ID가 설정됐는지 확인한다.
         assertEquals(expectedPostId, firstAttachment.getPostId());
@@ -135,6 +147,7 @@ public class PostContentServiceTest {
         Long userId = 1L;
         String nickname = "테스트유저";
         PostCreateRequest request = new PostCreateRequest("테스트 제목", "테스트 본문", List.of(99L));
+        given(userRepository.findById(userId)).willReturn(Optional.of(new User(nickname)));
 
         // given_2 첨부파일 검증이 예외를 던지도록 설정한다.
         IllegalArgumentException expectedException = new IllegalArgumentException("존재하지 않는 첨부파일이 포함되어 있습니다.");
@@ -143,12 +156,26 @@ public class PostContentServiceTest {
         // when 게시글 생성을 요청하고 발생한 예외를 받는다.
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> postContentService.createPost(userId, nickname, request)
+                () -> postContentService.createPost(userId, request)
         );
 
         // then 검증 예외가 그대로 전달되고 저장 호출이 없었는지 확인한다.
         assertSame(expectedException, exception);
         verify(postContentRepository, never()).save(any(Post.class));
+    }
+
+    @Test
+    @DisplayName("회원이 없으면 기존 인증 예외를 던지고 게시글 생성과 첨부 처리를 수행하지 않는다")
+    void rejectsPostCreationWhenUserDoesNotExist() {
+        Long userId = 7L;
+        PostCreateRequest request = new PostCreateRequest("테스트 제목", "테스트 본문", List.of(11L));
+        given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+        RequestAuthenticationException exception = assertThrows(RequestAuthenticationException.class,
+                () -> postContentService.createPost(userId, request));
+
+        assertEquals("AUTH_REQUIRED", exception.getCode());
+        verifyNoInteractions(postContentRepository, validator, attachmentRepository, fileDeletionTaskRepository);
     }
 
     @Test
