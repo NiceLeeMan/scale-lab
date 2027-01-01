@@ -2,6 +2,8 @@ package io.github.niceleeman.scalelab.board.attachment.FileValidator;
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareRequest;
 import io.github.niceleeman.scalelab.board.attachment.application.validator.FileMetaDataValidator;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -64,14 +66,14 @@ public class ExtensionValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일명과 확장자가 필요합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.INVALID_FILENAME,
+                exception.getErrorCode()
         );
     }
 
@@ -88,14 +90,14 @@ public class ExtensionValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일명과 확장자가 필요합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.INVALID_FILENAME,
+                exception.getErrorCode()
         );
     }
 
@@ -112,14 +114,14 @@ public class ExtensionValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "파일명과 확장자가 필요합니다.",
-                exception.getMessage()
+                AttachmentErrorCode.INVALID_FILENAME,
+                exception.getErrorCode()
         );
     }
 
@@ -136,14 +138,14 @@ public class ExtensionValidationTest {
         );
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> validator.validate(request)
         );
 
         assertEquals(
-                "허용하지 않는 확장자입니다.",
-                exception.getMessage()
+                AttachmentErrorCode.UNSUPPORTED_FILE_EXTENSION,
+                exception.getErrorCode()
         );
     }
 }

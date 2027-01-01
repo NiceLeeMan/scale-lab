@@ -2,6 +2,8 @@ package io.github.niceleeman.scalelab.board.attachment.application.validator;
 
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareRequest;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
@@ -32,19 +34,16 @@ public class FileMetaDataValidator {
 
         //길이 검증
         if (length < MIN_FILENAME_LENGTH || length > MAX_FILENAME_LENGTH) {
-            throw new IllegalArgumentException(
-                    "파일명은 %d~%d자여야 합니다."
-                            .formatted(MIN_FILENAME_LENGTH, MAX_FILENAME_LENGTH)
-            );
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILENAME);
         }
 
         //파일 명에 경로고분자
         if (filename.contains("/") || filename.contains("\\")) {
-            throw new IllegalArgumentException("파일명에 경로 구분자를 사용할 수 없습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILENAME);
         }
 
         if (originalFilename.codePoints().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("파일명에 제어문자를 사용할 수 없습니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILENAME);
         }
 
         return filename;
@@ -56,7 +55,7 @@ public class FileMetaDataValidator {
         int dotIndex = filename.lastIndexOf('.');
 
         if (dotIndex <= 0 || dotIndex == filename.length() - 1) {
-            throw new IllegalArgumentException("파일명과 확장자가 필요합니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_FILENAME);
         }
 
         String extension = filename.substring(dotIndex + 1)
@@ -68,7 +67,7 @@ public class FileMetaDataValidator {
             }
         }
 
-        throw new IllegalArgumentException("허용하지 않는 확장자입니다.");
+        throw new AttachmentException(AttachmentErrorCode.UNSUPPORTED_FILE_EXTENSION);
     }
 
     // 신고 MIME 타입의 형식 검증
@@ -78,11 +77,11 @@ public class FileMetaDataValidator {
         try {
             mediaType = MediaType.parseMediaType(contentType);
         } catch (InvalidMediaTypeException e) {
-            throw new IllegalArgumentException("유효하지 않은 MIME 타입입니다.", e);
+            throw new AttachmentException(AttachmentErrorCode.INVALID_CONTENT_TYPE);
         }
 
         if (mediaType.isWildcardType() || mediaType.isWildcardSubtype()) {
-            throw new IllegalArgumentException("구체적인 MIME 타입이 필요합니다.");
+            throw new AttachmentException(AttachmentErrorCode.INVALID_CONTENT_TYPE);
         }
     }
 
@@ -94,10 +93,7 @@ public class FileMetaDataValidator {
         };
 
         if (sizeBytes < MIN_FILE_SIZE_BYTES || sizeBytes > maxSizeBytes) {
-            throw new IllegalArgumentException(
-                    "파일 크기는 %d~%d바이트여야 합니다."
-                            .formatted(MIN_FILE_SIZE_BYTES, maxSizeBytes)
-            );
+            throw new AttachmentException(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED);
         }
     }
 
