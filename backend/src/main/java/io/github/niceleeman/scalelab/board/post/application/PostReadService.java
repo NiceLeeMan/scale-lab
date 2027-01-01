@@ -4,10 +4,13 @@ import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.A
 import io.github.niceleeman.scalelab.board.attachment.infra.storage.S3StorageClient;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostDetailResponse;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostListResponse;
+import io.github.niceleeman.scalelab.board.post.domain.PostErrorCode;
+import io.github.niceleeman.scalelab.board.post.domain.PostException;
 import io.github.niceleeman.scalelab.board.post.infra.persist.entity.Post;
 import io.github.niceleeman.scalelab.board.post.infra.persist.projection.PostListProjection;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostLikeRepository;
 import io.github.niceleeman.scalelab.board.post.infra.persist.repository.PostReadRepository;
+import io.github.niceleeman.scalelab.global.exception.InvalidInputException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -16,7 +19,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.stream.IntStream;
 
 @Service
@@ -53,12 +55,15 @@ public class PostReadService {
     public PostListResponse getPostList(Integer requestedPage, String sort) {
         int page = requestedPage == null ? 1 : requestedPage;
         if (page < 1 || (page - 1L) * PAGE_SIZE > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("유효하지 않은 페이지 번호입니다.");
+            throw new InvalidInputException();
         }
 
-        PostSortType sortType = sort == null
-                ? PostSortType.LATEST
-                : PostSortType.valueOf(sort);
+        PostSortType sortType;
+        try {
+            sortType = sort == null ? PostSortType.LATEST : PostSortType.valueOf(sort);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidInputException();
+        }
 
         // 현재 페이지부터 최대 5개 페이지가 존재하는지 같은 조회 결과로 확인한다.
         Pageable pageable = new PostListPageRequest(page - 1, sortType.getSort());
@@ -90,7 +95,7 @@ public class PostReadService {
 
         //게시글 존재하는지 검증
         Post post = postReadRepository.findById(postId)
-                .orElseThrow(() -> new NoSuchElementException("게시글이 존재하지 않습니다. postId=" + postId));
+                .orElseThrow(() -> new PostException(PostErrorCode.POST_NOT_FOUND));
 
         //사용자가 게시글에 추천을 눌렀는지 여부파악.
         boolean likedByMe = isLikedByMe(post.getPostId(), userId);

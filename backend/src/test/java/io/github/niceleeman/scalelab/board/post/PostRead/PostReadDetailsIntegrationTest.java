@@ -7,6 +7,7 @@ import io.github.niceleeman.scalelab.board.attachment.infra.storage.S3StorageCli
 import io.github.niceleeman.scalelab.board.post.api.controller.PostReadController;
 import io.github.niceleeman.scalelab.board.post.api.dto.PostCreateRequest;
 import io.github.niceleeman.scalelab.board.post.application.PostContentService;
+import io.github.niceleeman.scalelab.global.exception.GlobalExceptionHandler;
 import io.github.niceleeman.scalelab.user.infra.persist.entity.User;
 import io.github.niceleeman.scalelab.user.infra.persist.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -74,7 +75,8 @@ public class PostReadDetailsIntegrationTest {
     @BeforeEach
     void setUp() {
         author = userRepository.save(new User("작성자-" + UUID.randomUUID()));
-        mvc = MockMvcBuilders.standaloneSetup(postReadController).build();
+        mvc = MockMvcBuilders.standaloneSetup(postReadController)
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     @AfterEach
@@ -127,7 +129,7 @@ public class PostReadDetailsIntegrationTest {
         // when & then
         mvc.perform(get("/api/posts/{postId}", postId))
                 .andExpect(status().isNotFound())
-                .andExpect(header().string("Cache-Control", "no-store"));
+                .andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
     }
 
     @Test

@@ -33,9 +33,7 @@ public class PostContentValidator {
                 attachmentRepository.findAllById(fileIds);
 
         if (attachments.size() != fileIds.size()) {
-            throw new IllegalArgumentException(
-                    "존재하지 않는 첨부파일이 포함되어 있습니다."
-            );
+            throw new AttachmentException(AttachmentErrorCode.FILE_NOT_FOUND);
         }
 
         for (Attachment attachment : attachments) {
@@ -46,9 +44,7 @@ public class PostContentValidator {
             }
 
             if (attachment.getPostId() != null) {
-                throw new IllegalStateException(
-                        "이미 다른 게시글에 연결된 첨부파일입니다."
-                );
+                throw new AttachmentException(AttachmentErrorCode.FILE_NOT_ATTACHABLE);
             }
         }
 
