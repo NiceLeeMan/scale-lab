@@ -1,6 +1,8 @@
 package io.github.niceleeman.scalelab.board.attachment.application;
 
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadCompletedResponse;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.Attachment;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.UploadRequest;
@@ -24,7 +26,7 @@ public class UploadCompletionWriter {
     @Transactional
     public UploadCompletedResponse markCompletedAndRegisterAttachment(Long uploadRequestId) {
         UploadRequest uploadRequest = uploadRequestRepository.findById(uploadRequestId)
-                .orElseThrow(() -> new IllegalArgumentException("업로드 요청이 존재하지 않습니다."));
+                .orElseThrow(() -> new AttachmentException(AttachmentErrorCode.UPLOAD_REQUEST_NOT_FOUND));
         uploadRequest.markCompleted();
 
         Attachment attachment = new Attachment(

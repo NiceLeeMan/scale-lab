@@ -1,6 +1,8 @@
 package io.github.niceleeman.scalelab.board.attachment.application.validator;
 
 import io.github.niceleeman.scalelab.board.attachment.domain.FileType;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.UploadRequest;
 import io.github.niceleeman.scalelab.board.attachment.infra.storage.S3StorageClient;
 import io.github.niceleeman.scalelab.board.attachment.infra.storage.StoredObjectMetadata;
@@ -56,8 +58,7 @@ public class UploadedFileValidator {
 
         // 2. 신고 크기와 실제 크기 일치
         if (actualSizeBytes != uploadRequest.getDeclaredSizeBytes()) {
-            throw new IllegalArgumentException(
-                    "신고한 파일 크기와 실제 크기가 다릅니다.");
+            throw new AttachmentException(AttachmentErrorCode.FILE_SIZE_MISMATCH);
         }
 
         // 3. 파일 종류별 용량 제한
@@ -70,8 +71,7 @@ public class UploadedFileValidator {
                 : MAX_DOCUMENT_SIZE_BYTES;
 
         if (actualSizeBytes < 1 || actualSizeBytes > maxSizeBytes) {
-            throw new IllegalArgumentException(
-                    "파일 크기가 허용 범위를 벗어났습니다.");
+            throw new AttachmentException(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED);
         }
     }
 
@@ -82,8 +82,6 @@ public class UploadedFileValidator {
             }
         }
 
-        throw new IllegalArgumentException(
-                "완료 확인을 지원하지 않는 파일 확장자입니다: " + extension
-        );
+        throw new AttachmentException(AttachmentErrorCode.UNSUPPORTED_FILE_EXTENSION);
     }
 }

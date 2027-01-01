@@ -1,6 +1,8 @@
 package io.github.niceleeman.scalelab.board.attachment.infra.persist.entity;
 
 import io.github.niceleeman.scalelab.board.attachment.domain.UploadRequestStatus;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -136,7 +138,7 @@ public class UploadRequest {
                     throw new IllegalArgumentException("이미 업로드 완료 확인이 진행 중입니다.");
 
             case UNUSABLE ->
-                    throw new IllegalArgumentException("완료 처리할 수 없는 업로드 요청입니다.");
+                    throw new AttachmentException(AttachmentErrorCode.UPLOAD_REQUEST_NOT_COMPLETABLE);
 
             case COMPLETED -> {
                 return;
@@ -144,7 +146,7 @@ public class UploadRequest {
 
             case PREPARED -> {
                 if (!now.isBefore(this.completeBefore)) {
-                    throw new IllegalArgumentException("업로드 완료 확인 기한이 지났습니다.");
+                    throw new AttachmentException(AttachmentErrorCode.UPLOAD_REQUEST_NOT_COMPLETABLE);
                 }
             }
         }

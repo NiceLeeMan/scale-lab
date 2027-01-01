@@ -6,6 +6,8 @@ import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPrepareReque
 import io.github.niceleeman.scalelab.board.attachment.api.dto.UploadPreparedResponse;
 import io.github.niceleeman.scalelab.board.attachment.application.validator.FileMetaDataValidator;
 import io.github.niceleeman.scalelab.board.attachment.application.validator.UploadedFileValidator;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.UploadRequest;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.repository.UploadRequestRepository;
 import jakarta.transaction.Transactional;
@@ -156,7 +158,7 @@ public class AttachmentUploadService {
 
         UploadRequest uploadRequest = uploadRequestRepository.findById(uploadRequestId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("업로드 요청이 존재하지 않습니다."));
+                        new AttachmentException(AttachmentErrorCode.UPLOAD_REQUEST_NOT_FOUND));
 
         if (uploadRequest.getUserId() == null || !uploadRequest.getUserId().equals(userId)) {
             throw new IllegalArgumentException("업로드 요청의 소유자가 아닙니다.");

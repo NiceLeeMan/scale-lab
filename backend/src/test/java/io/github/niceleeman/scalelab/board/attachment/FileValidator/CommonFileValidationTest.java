@@ -1,5 +1,8 @@
 package io.github.niceleeman.scalelab.board.attachment.FileValidator;
 
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentErrorCode;
+import io.github.niceleeman.scalelab.board.attachment.domain.AttachmentException;
+
 
 import io.github.niceleeman.scalelab.board.attachment.application.validator.UploadedFileValidator;
 import io.github.niceleeman.scalelab.board.attachment.infra.persist.entity.UploadRequest;
@@ -64,13 +67,11 @@ public class CommonFileValidationTest {
     void throwsWhenObjectDoesNotExist() {
         // given: 원본 조회 시 예외가 발생한다
         when(s3StorageClient.getObjectMetadata(uploadRequest.getStorageKey()))
-                .thenThrow(new IllegalArgumentException(
-                        "업로드된 원본이 존재하지 않습니다."
-                ));
+                .thenThrow(new AttachmentException(AttachmentErrorCode.UPLOADED_FILE_NOT_FOUND));
 
         // when & then
         assertThrows(
-                IllegalArgumentException.class,
+                AttachmentException.class,
                 () -> uploadedFileValidator.validateCommon(uploadRequest)
         );
 
@@ -106,15 +107,12 @@ public class CommonFileValidationTest {
                 .thenReturn(metadata);
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> uploadedFileValidator.validateCommon(uploadRequest)
         );
 
-        assertEquals(
-                "신고한 파일 크기와 실제 크기가 다릅니다.",
-                exception.getMessage()
-        );
+        assertEquals(AttachmentErrorCode.FILE_SIZE_MISMATCH, exception.getErrorCode());
     }
 
     @Test
@@ -160,15 +158,24 @@ public class CommonFileValidationTest {
                 .thenReturn(new StoredObjectMetadata(sizeBytes));
 
         // when & then
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        AttachmentException exception = assertThrows(
+                AttachmentException.class,
                 () -> uploadedFileValidator.validateCommon(request)
         );
 
-        assertEquals(
-                "파일 크기가 허용 범위를 벗어났습니다.",
-                exception.getMessage()
-        );
+        assertEquals(AttachmentErrorCode.FILE_SIZE_LIMIT_EXCEEDED, exception.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("완료 검증기가 없는 확장자는 기존 확장자 오류 코드로 거부한다")
+    void rejectsUnsupportedFormatForCompletion() {
+        when(s3StorageClient.getObjectMetadata(uploadRequest.getStorageKey()))
+                .thenReturn(new StoredObjectMetadata(uploadRequest.getDeclaredSizeBytes()));
+
+        AttachmentException exception = assertThrows(AttachmentException.class,
+                () -> uploadedFileValidator.validateUploadForCompletion(uploadRequest));
+
+        assertEquals(AttachmentErrorCode.UNSUPPORTED_FILE_EXTENSION, exception.getErrorCode());
     }
 
     // 기본 요청의 나머지 값은 유지하고, 신고 크기를 지정한 새 객체를 만든다.
